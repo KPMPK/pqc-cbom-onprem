@@ -1303,6 +1303,9 @@ function buildCombinedCycloneDxCbom(reports) {
       combined.dependencies[0].dependsOn.push(epRef);
     }
 
+    const localRefs = new Set((cbom.components || []).map(c => c["bom-ref"]).filter(Boolean));
+    const scopeInternalRef = (r) => (r && localRefs.has(r) ? `${r}#${host}` : r);
+
     const epDepends = [];
     for (const comp of (cbom.components || [])) {
       const scopedRef = `${comp["bom-ref"]}#${host}`;
@@ -1311,6 +1314,27 @@ function buildCombinedCycloneDxCbom(reports) {
         seenRefs.add(scopedRef);
         const clonedComp = JSON.parse(JSON.stringify(comp));
         clonedComp["bom-ref"] = scopedRef;
+        // Rewrite internal CycloneDX 1.6 cross-references to match scoped bom-refs
+        const cp = clonedComp.cryptoProperties;
+        if (cp) {
+          if (cp.certificateProperties) {
+            if (cp.certificateProperties.signatureAlgorithmRef) {
+              cp.certificateProperties.signatureAlgorithmRef = scopeInternalRef(cp.certificateProperties.signatureAlgorithmRef);
+            }
+            if (cp.certificateProperties.subjectPublicKeyRef) {
+              cp.certificateProperties.subjectPublicKeyRef = scopeInternalRef(cp.certificateProperties.subjectPublicKeyRef);
+            }
+          }
+          if (cp.relatedCryptoMaterialProperties && cp.relatedCryptoMaterialProperties.algorithmRef) {
+            cp.relatedCryptoMaterialProperties.algorithmRef = scopeInternalRef(cp.relatedCryptoMaterialProperties.algorithmRef);
+          }
+          if (cp.protocolProperties && Array.isArray(cp.protocolProperties.cipherSuites)) {
+            cp.protocolProperties.cipherSuites = cp.protocolProperties.cipherSuites.map(cs => ({
+              ...cs,
+              algorithms: Array.isArray(cs.algorithms) ? cs.algorithms.map(scopeInternalRef) : cs.algorithms
+            }));
+          }
+        }
         // Enrich cryptoFunctions & primitive for older cached reports
         const algProps = clonedComp.cryptoProperties?.algorithmProperties;
         if (algProps) {
