@@ -43,10 +43,13 @@ KEX_OID_MAP = {
 
 ENC_OID_MAP = {
     ("AES-128", "GCM"): "2.16.840.1.101.3.4.1.6",
+    ("AES-192", "GCM"): "2.16.840.1.101.3.4.1.26",
     ("AES-256", "GCM"): "2.16.840.1.101.3.4.1.46",
     ("AES-128", "CBC"): "2.16.840.1.101.3.4.1.2",
+    ("AES-192", "CBC"): "2.16.840.1.101.3.4.1.22",
     ("AES-256", "CBC"): "2.16.840.1.101.3.4.1.42",
     ("AES-128", "CCM"): "2.16.840.1.101.3.4.1.7",
+    ("AES-192", "CCM"): "2.16.840.1.101.3.4.1.27",
     ("AES-256", "CCM"): "2.16.840.1.101.3.4.1.47",
     ("ChaCha20", "Poly1305"): "1.2.840.113549.1.9.16.3.18",
     ("3DES", "CBC"): "1.2.840.113549.3.7",
@@ -81,20 +84,106 @@ def _lookup_kex_oid(kex_name: str, is_pqc: bool) -> str | None:
     return None
 
 
+def _kex_security_levels(kex_name: str, is_pqc: bool) -> tuple[int, int, str | None]:
+    """Return (classicalSecurityLevel, nistQuantumSecurityLevel, parameterSetIdentifier) per NIST SP 800-57 & FIPS 203."""
+    low = (kex_name or "").strip().lower()
+    if is_pqc:
+        if "1024" in low:
+            return (256, 5, "1024")
+        if "512" in low:
+            return (128, 1, "512")
+        return (192, 3, "768")
+    if low in ("p-521", "secp521r1"):
+        return (256, 0, "521")
+    if low == "x448":
+        return (224, 0, "448")
+    if low in ("p-384", "secp384r1"):
+        return (192, 0, "384")
+    if low in ("x25519", "p-256", "prime256v1", "secp256r1", "ecdhe"):
+        return (128, 0, "256")
+    if "4096" in low or "3072" in low:
+        return (128, 0, "3072" if "3072" in low else "4096")
+    return (112, 0, "2048" if "2048" in low else None)
+
+
+def _sig_security_levels(sig_alg: str) -> tuple[int, int]:
+    """Return (classicalSecurityLevel, nistQuantumSecurityLevel) for a certificate signature algorithm."""
+    low = (sig_alg or "").strip().lower()
+    if "ml-dsa-87" in low or "mldsa87" in low:
+        return (256, 5)
+    if "ml-dsa-65" in low or "mldsa65" in low:
+        return (192, 3)
+    if "ml-dsa-44" in low or "mldsa44" in low:
+        return (128, 2)
+    if "sha1" in low or "md5" in low:
+        return (80, 0)
+    if "ed448" in low:
+        return (224, 0)
+    if "ed25519" in low:
+        return (128, 0)
+    if "ecdsa" in low:
+        if "512" in low:
+            return (256, 0)
+        if "384" in low:
+            return (192, 0)
+        return (128, 0)
+    if "rsa" in low:
+        if "512" in low or "384" in low:
+            return (128, 0)
+        return (112, 0)
+    return (112, 0)
+
+
+def _pubkey_classical_security_level(algorithm: str, bits: int) -> int:
+    """Return NIST SP 800-57 Part 1 Rev 5 classical security strength (bits) for asymmetric public keys."""
+    alg = (algorithm or "").upper()
+    if alg in ("RSA", "DSA"):
+        if bits >= 15360:
+            return 256
+        if bits >= 7680:
+            return 192
+        if bits >= 3072:
+            return 128
+        if bits >= 2048:
+            return 112
+        return 80
+    if alg == "ECDSA":
+        if bits >= 512:
+            return 256
+        if bits >= 384:
+            return 192
+        if bits >= 256:
+            return 128
+        return 112
+    if alg == "ED25519":
+        return 128
+    if alg == "ED448":
+        return 224
+    return 112
+
+
 def _parse_encryption_spec(cipher_name: str) -> dict:
-    """Parse symmetric encryption algorithm, mode, key size, ref, and official OID from a TLS cipher string."""
+    """Parse symmetric encryption algorithm, mode, key size, ref, OID, and NIST security levels from a TLS cipher string."""
     c = (cipher_name or "").upper()
     if "CHACHA20" in c:
         enc_name, mode, key_bits = "ChaCha20", "Poly1305", "256"
+        classical_lvl, quantum_lvl = 256, 5
     elif "3DES" in c or "DES-CBC3" in c:
         enc_name, mode, key_bits = "3DES", "CBC", "168"
+        classical_lvl, quantum_lvl = 112, 0
     else:
         if "AES_256" in c or "AES256" in c:
             enc_name, key_bits = "AES-256", "256"
+            classical_lvl, quantum_lvl = 256, 5
+        elif "AES_192" in c or "AES192" in c:
+            enc_name, key_bits = "AES-192", "192"
+            classical_lvl, quantum_lvl = 192, 3
         elif "AES_128" in c or "AES128" in c:
             enc_name, key_bits = "AES-128", "128"
+            classical_lvl, quantum_lvl = 128, 1
         else:
             enc_name, key_bits = "AES-128", "128"
+            classical_lvl, quantum_lvl = 128, 1
         if "GCM" in c:
             mode = "GCM"
         elif "CCM" in c:
@@ -110,6 +199,8 @@ def _parse_encryption_spec(cipher_name: str) -> dict:
         "primitive": "ae" if mode in ("GCM", "Poly1305", "CCM") else "block-cipher",
         "mode": mode.lower(),
         "key_bits": key_bits,
+        "classical_level": classical_lvl,
+        "quantum_level": quantum_lvl,
         "oid": ENC_OID_MAP.get((enc_name, mode)),
     }
 
@@ -282,6 +373,8 @@ def build_cyclonedx_cbom(
                     "primitive": spec["primitive"],
                     "mode": spec["mode"],
                     "parameterSetIdentifier": spec["key_bits"],
+                    "classicalSecurityLevel": spec["classical_level"],
+                    "nistQuantumSecurityLevel": spec["quantum_level"],
                     "cryptoFunctions": ["encrypt", "decrypt"]
                 }
             }
@@ -331,11 +424,16 @@ def build_cyclonedx_cbom(
 
     kex_ref_slug = re.sub(r"[^a-z0-9._-]+", "-", kex_name.lower()).strip("-") or "unknown"
     kex_ref = f"pkg:generic/crypto/kex/{kex_ref_slug}@latest"
+    kex_classical_lvl, kex_quantum_lvl, kex_param_id = _kex_security_levels(kex_name, is_pqc)
     alg_props = {
         "primitive": "kem" if is_pqc else "key-agree",
         "executionEnvironment": "software-plain-ram",
+        "classicalSecurityLevel": kex_classical_lvl,
+        "nistQuantumSecurityLevel": kex_quantum_lvl,
         "cryptoFunctions": ["keygen", "encapsulate", "decapsulate"] if is_pqc else ["keygen", "keyderive"]
     }
+    if kex_param_id:
+        alg_props["parameterSetIdentifier"] = kex_param_id
     if detected_curve:
         alg_props["curve"] = detected_curve
 
@@ -369,10 +467,13 @@ def build_cyclonedx_cbom(
     if cert_info and "signatureAlgorithm" in cert_info:
         sig_alg = cert_info["signatureAlgorithm"]
         sig_ref = f"pkg:generic/crypto/signature/{sig_alg.lower().replace(' ', '-')}@latest"
+        sig_classical_lvl, sig_quantum_lvl = _sig_security_levels(sig_alg)
         sig_crypto_props = {
             "assetType": "algorithm",
             "algorithmProperties": {
                 "primitive": "signature",
+                "classicalSecurityLevel": sig_classical_lvl,
+                "nistQuantumSecurityLevel": sig_quantum_lvl,
                 "cryptoFunctions": ["sign", "verify"]
             }
         }
@@ -391,8 +492,14 @@ def build_cyclonedx_cbom(
     if isinstance(pub_info, dict) and pub_info.get("algorithm"):
         pk_slug = re.sub(r"[^a-z0-9._-]+", "-", str(pub_info.get("label") or pub_info["algorithm"]).lower()).strip("-")
         pubkey_alg_ref = f"pkg:generic/crypto/pubkey-alg/{pk_slug}@latest"
+        pk_classical_lvl = _pubkey_classical_security_level(
+            str(pub_info.get("algorithm") or ""),
+            int(pub_info.get("size") or 0),
+        )
         pk_alg_props = {
             "primitive": pub_info.get("primitive", "signature"),
+            "classicalSecurityLevel": pk_classical_lvl,
+            "nistQuantumSecurityLevel": 0,
             "cryptoFunctions": pub_info.get("cryptoFunctions", ["verify"]),
         }
         if pub_info.get("parameterSetIdentifier"):
