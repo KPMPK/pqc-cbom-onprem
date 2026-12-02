@@ -1263,6 +1263,10 @@ input[type="checkbox"] {
   display: none;
 }
 
+.pqc-details {
+  max-width: 100%;
+}
+
 .pqc-details-box {
   margin-top: 6px;
   padding: 9px 12px;
@@ -1271,6 +1275,22 @@ input[type="checkbox"] {
   border-radius: var(--radius-md);
   font-size: 12px;
   line-height: 1.55;
+  max-width: 360px;
+  width: 100%;
+  box-sizing: border-box;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.pqc-details-box div {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+.sub-inventory-table td:nth-child(5) {
+  max-width: 380px;
+  white-space: normal !important;
 }
 
 .row-actions {
