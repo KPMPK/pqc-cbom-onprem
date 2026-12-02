@@ -92,15 +92,19 @@ def build_cyclonedx_cbom(
         })
         dependencies.append(tls_ref)
 
-    # 2. Key Exchange Component (including PQC if detected)
-    kex_name = "RSA" # Default fallback
+    # 2. Key Exchange Component (PQC hybrid/ML-KEM or actual Classical group e.g. X25519 / P-256)
+    kex_name = "RSA"  # Default fallback only for non-PFS legacy RSA key exchange
     is_pqc = pqc_info.get("pqc_supported", False)
-    group_name = pqc_info.get("group_name", "")
-    
+    group_name = (pqc_info.get("group_name") or "").strip()
+    has_real_group = bool(group_name and group_name.lower() != "classical")
+
     if is_pqc:
+        kex_name = group_name or "ML-KEM"
+        kex_alg = "hybrid" if "x25519" in kex_name.lower() or "secp256r1" in kex_name.lower() else "ml-kem"
+    elif has_real_group:
         kex_name = group_name
-        kex_alg = "hybrid" if "x25519" in group_name.lower() or "secp256r1" in group_name.lower() else "ml-kem"
-    elif "ECDHE" in cipher:
+        kex_alg = "dh" if "ffdhe" in group_name.lower() or "dh" in group_name.lower() else "ecdh"
+    elif "ECDHE" in cipher or tls_version in ("TLSv1.3", "TLS 1.3"):
         kex_name = "ECDHE"
         kex_alg = "ecdh"
     elif "DHE" in cipher:
@@ -108,19 +112,37 @@ def build_cyclonedx_cbom(
         kex_alg = "dh"
     else:
         kex_alg = "rsa"
-        
-    kex_ref = f"pkg:generic/crypto/kex/{kex_name.lower()}@latest"
+
+    curve_map = {
+        "x25519": "X25519",
+        "x448": "X448",
+        "p-256": "secp256r1",
+        "prime256v1": "secp256r1",
+        "secp256r1": "secp256r1",
+        "p-384": "secp384r1",
+        "secp384r1": "secp384r1",
+        "p-521": "secp521r1",
+        "secp521r1": "secp521r1",
+    }
+    detected_curve = curve_map.get(kex_name.lower())
+
+    kex_ref_slug = re.sub(r"[^a-z0-9._-]+", "-", kex_name.lower()).strip("-") or "unknown"
+    kex_ref = f"pkg:generic/crypto/kex/{kex_ref_slug}@latest"
+    alg_props = {
+        "primitive": "kem" if is_pqc else "key-agree",
+        "executionEnvironment": "software-plain-ram",
+        "cryptoFunctions": ["keygen", "encapsulate", "decapsulate"] if is_pqc else ["keygen", "keyderive"]
+    }
+    if detected_curve:
+        alg_props["curve"] = detected_curve
+
     kex_comp = {
         "type": "cryptographic-asset",
         "name": f"Key Exchange: {kex_name}",
         "bom-ref": kex_ref,
         "cryptoProperties": {
             "assetType": "algorithm",
-            "algorithmProperties": {
-                "primitive": "kem" if is_pqc else "key-agree",
-                "executionEnvironment": "software-plain-ram",
-                "cryptoFunctions": ["keygen", "encapsulate", "decapsulate"] if is_pqc else ["keygen", "keyderive"]
-            }
+            "algorithmProperties": alg_props
         }
     }
 
@@ -309,13 +331,23 @@ def check_pqc_support(hostname: str, port: int = 443) -> dict:
         # Probe 1: Offer only PQC groups to determine if the server supports PQC at all
         r1 = _run_openssl_groups(hostname, port, PQC_GROUPS, timeout=7)
         if not r1["ok"] or not r1["is_pqc"]:
+            # Probe classical groups to identify the exact negotiated classical key exchange (e.g. X25519 / P-256)
+            r_cls = _run_openssl_groups(hostname, port, CLASSICAL_GROUPS, timeout=6)
+            cls_group = r_cls["group"] if (r_cls.get("ok") and r_cls.get("group")) else "Classical"
+            cls_detail = (
+                f"Classical key exchange negotiated ({cls_group}); PQC (ML-KEM) not supported"
+                if cls_group != "Classical"
+                else "Fallback to standard elliptic curve (e.g. X25519 / secp256r1) or PQC not supported"
+            )
             return {
                 "pqc_supported": False,
                 "is_hrr": False,
-                "group_name": "Classical",
+                "group_name": cls_group,
                 "policy": "Classical Only",
                 "policy_code": "none",
-                "details": "Fallback to standard elliptic curve (e.g. X25519 / secp256r1) or PQC not supported",
+                "details": cls_detail,
+                "tls_version": r_cls.get("tls_version"),
+                "cipher": r_cls.get("cipher"),
             }
 
         pqc_group = r1["group"]
