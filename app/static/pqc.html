@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cryptographic Bill of Materials (CBOM) Generator</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/pqc.css">
+  <link rel="stylesheet" href="/pqc_guide.css">
+  <script src="/theme.js"></script>
+  <script src="/i18n.js"></script>
+</head>
+<body class="access-locked">
+<div class="shell">
+
+  <!-- Left Sidebar Menu (macOS / Apple Minimal Style) -->
+  <aside class="rail" id="app-rail" aria-label="Sidebar Navigation">
+    <div class="brand">
+      <div class="brand-mark">PQC</div>
+      <div class="brand-text">
+        <strong>CBOM Generator</strong>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Crypto Assessment</div>
+      <button class="nav-item active" data-nav="scan" type="button">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3l8 4.5v4.5c0 5.25-3.4 9.75-8 11-4.6-1.25-8-5.75-8-11V7.5L12 3z"></path>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+        <span>Generate CBOM</span>
+      </button>
+      <button class="nav-item" data-nav="history" type="button">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+          <path d="M3 10h18M9 15h6"></path>
+        </svg>
+        <span data-i18n="Asset Inventory">Asset Inventory</span>
+        <span class="nav-item-badge" id="nav-history-count">0</span>
+      </button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Presentation</div>
+      <button class="nav-item" data-nav="guide" type="button">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="7" height="6" rx="1.5"></rect>
+          <rect x="14" y="4" width="7" height="6" rx="1.5"></rect>
+          <rect x="8.5" y="14" width="7" height="6" rx="1.5"></rect>
+          <path d="M10 7h4M17.5 10v1.5a1.5 1.5 0 0 1-1.5 1.5h-4m-5.5-3v1.5A1.5 1.5 0 0 0 8 13h4m0 0v1"></path>
+        </svg>
+        <span>How It Works</span>
+      </button>
+    </div>
+
+    <!-- Hierarchical Inventory Filter Group in Left Sidebar -->
+    <div class="nav-group" id="sidebar-policy-filters">
+      <div class="nav-label">Inventory Filter</div>
+      <button class="nav-item sidebar-filter" data-filter="all" type="button">
+        <span class="smart-dot" style="background:var(--accent);"></span>
+        <span>Show All</span>
+        <span class="nav-item-badge" id="count-filter-all">0</span>
+      </button>
+      <button class="nav-item sidebar-filter sidebar-filter-parent" data-filter="pqc_all" type="button">
+        <span class="smart-dot" style="background:var(--green-dot);"></span>
+        <span>PQC</span>
+        <span class="nav-item-badge" id="count-filter-pqc_all">0</span>
+      </button>
+      <div class="nav-sub-group" role="group" aria-label="PQC sub-filters">
+        <button class="nav-item sidebar-filter nav-sub-item" data-filter="pqc_only" type="button">
+          <span class="smart-dot" style="background:var(--green-dot);"></span>
+          <span>PQC only</span>
+          <span class="nav-item-badge" id="count-filter-pqc_only">0</span>
+        </button>
+        <button class="nav-item sidebar-filter nav-sub-item" data-filter="server_preference" type="button">
+          <span class="smart-dot" style="background:var(--yellow-dot);"></span>
+          <span>PQC first (legacy fallback)</span>
+          <span class="nav-item-badge" id="count-filter-server_preference">0</span>
+        </button>
+        <button class="nav-item sidebar-filter nav-sub-item" data-filter="client_preference" type="button">
+          <span class="smart-dot" style="background:var(--orange-dot);"></span>
+          <span>Client-driven PQC</span>
+          <span class="nav-item-badge" id="count-filter-client_preference">0</span>
+        </button>
+      </div>
+      <button class="nav-item sidebar-filter" data-filter="none" type="button">
+        <span class="smart-dot" style="background:var(--red-dot);"></span>
+        <span>Classical Only</span>
+        <span class="nav-item-badge" id="count-filter-none">0</span>
+      </button>
+    </div>
+
+    <div class="rail-foot">
+      <button class="ghost-btn theme-toggle" data-theme-toggle type="button">☀ Light mode</button>
+      <div class="rail-user">
+        <div class="avatar" id="user-avatar">–</div>
+        <div class="who"><b id="user-state">Checking authentication...</b></div>
+      </div>
+    </div>
+  </aside>
+
+  <button class="mobile-menu-backdrop" id="mobile-menu-backdrop" type="button" aria-label="Close Menu" hidden></button>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="ghost-btn mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-controls="app-rail" aria-expanded="false">
+        <span aria-hidden="true">☰</span> Menu
+      </button>
+      <div class="crumb" id="crumb">
+        <b>Cryptographic Bill of Materials (CBOM) Generator</b>
+        <span class="topbar-subcrumb">Crypto Assessment · Generate CBOM</span>
+      </div>
+      <div class="spacer"></div>
+      <div class="chip-safe"><span class="dot"></span><span>Safe mode · read-only</span></div>
+      <a class="ghost-btn topbar-signout" href="/oauth2/sign_out?rd=%2Flogin">Sign Out</a>
+    </div>
+
+    <main class="content">
+
+      <section id="access-gate" class="scan-card access-gate hidden">
+        <div class="card-header">
+          <div>
+            <div class="eyebrow">ACCESS CONTROL</div>
+            <h2>Organization Authorization</h2>
+            <p id="access-message" class="access-message"></p>
+          </div>
+        </div>
+        <form id="access-request-form" class="access-request form-body hidden">
+          <div>
+            <label for="company" class="field-label">Company / Organization</label>
+            <select id="company" name="company" autocomplete="organization" required>
+              <option value="">Select Company</option>
+              <option value="Exclusive Networks Thailand">Exclusive Networks Thailand</option>
+              <option value="F5 Networks">F5 Networks</option>
+              <option value="VST ECS (Thailand) Co., Ltd">VST ECS (Thailand) Co., Ltd</option>
+              <option value="Westcon Group (Thailand) Co., Ltd.">Westcon Group (Thailand) Co., Ltd.</option>
+            </select>
+          </div>
+          <div class="discovery-btn-row">
+            <button id="access-request-button" class="btn btn-primary" type="submit">Request Access</button>
+          </div>
+          <div class="safe-note">Your Google account and organization will be sent to the administrator for approval.</div>
+        </form>
+      </section>
+
+      <!-- VIEW 1: GENERATE CBOM (Unified Direct FQDN/IP Scan + XC Recon) -->
+      <section class="discovery-layout scan-panel" data-panel="scan">
+        <!-- Segmented Mode Switcher: Direct FQDN / IP | XC Recon -->
+        <div class="scan-mode-bar" role="tablist" aria-label="CBOM Generation Mode">
+          <button type="button" class="scan-mode-tab active" role="tab" aria-selected="true" data-scan-mode="direct" id="scan-tab-direct">
+            <span>Direct FQDN / IP</span>
+          </button>
+          <button type="button" class="scan-mode-tab" role="tab" aria-selected="false" data-scan-mode="recon" id="scan-tab-recon">
+            <span>XC Recon</span>
+          </button>
+        </div>
+
+        <!-- SUB-VIEW A: Direct FQDN / IP Assessment -->
+        <div class="scan-subview" id="scan-subview-direct" data-scan-subview="direct">
+          <div class="surface-card" id="direct-fqdn-card">
+            <div class="card-header">
+              <div>
+                <div class="eyebrow">DIRECT ASSESSMENT · FQDN / IP &amp; CUSTOM TLS PORTS</div>
+                <h2>Generate CBOM</h2>
+                <p class="safe-note">Enter one or multiple FQDNs or IP addresses (comma or newline separated) and target TLS port(s) to assess Post-Quantum Cryptography (ML-KEM) readiness and generate CycloneDX v1.6 CBOM reports into Asset Inventory.</p>
+              </div>
+            </div>
+            <form id="direct-fqdn-form" class="form-body">
+              <div>
+                <label for="direct-fqdn-input" class="field-label">Target FQDN(s) or IP Address(es)</label>
+                <textarea id="direct-fqdn-input" name="fqdns" rows="3" placeholder="www.example.go.th&#10;api.example.go.th:8443, 10.1.10.105" autocomplete="off" required></textarea>
+              </div>
+              <div class="port-input-row">
+                <div class="port-input-field">
+                  <label for="direct-fqdn-ports" class="field-label">Target Port(s)</label>
+                  <input id="direct-fqdn-ports" name="ports" type="text" value="443" placeholder="443, 8443" autocomplete="off">
+                </div>
+                <p class="safe-note port-input-hint">Default <code>443</code> · Comma-separated ports (e.g. <code>443, 8443</code>). Explicit <code>host:port</code> entries above override this field.</p>
+              </div>
+              <div class="discovery-btn-row" style="align-items: center;">
+                <button id="direct-fqdn-submit" class="btn btn-primary" type="submit">Scan PQC &amp; Open Asset Inventory</button>
+                <span class="safe-note" id="direct-fqdn-hint">Single endpoint scans immediately · Multiple targets or ports run in the Asset Inventory background queue.</span>
+              </div>
+            </form>
+            <div id="direct-fqdn-message" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW B: XC Recon Discovery (Integrated inside Generate CBOM) -->
+        <div class="scan-subview" id="scan-subview-recon" data-scan-subview="recon" hidden>
+          <div class="surface-card" id="recon-discovery-card">
+            <div class="card-header">
+              <div>
+                <div class="eyebrow">SUBDOMAIN DISCOVERY · XC RECON (BYOK)</div>
+                <h2>XC Recon Discovery</h2>
+                <p class="safe-note">Discover subdomains and HTTPS endpoints using your personal XC Recon API key (BYOK), then queue selected endpoints directly for PQC &amp; CBOM assessment.</p>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span id="byok-status-pill" class="policy-pill classical">XC Recon BYOK: Not Set</span>
+                <button id="byok-toggle-btn" class="secondary btn-sm" type="button">🔑 XC Recon BYOK Key</button>
+              </div>
+            </div>
+
+            <!-- Collapsible BYOK Key Configuration Panel -->
+            <div id="byok-config-panel" class="byok-panel hidden">
+              <div class="byok-panel-head">
+                <div>
+                  <strong>Bring Your Own Key (XC Recon API Key)</strong>
+                  <p class="safe-note">Provide your personal XC Recon API key to unlock external deep subdomain recon. Encrypted at rest with AES-128-CBC + HMAC-SHA256 (30-day auto-expiry).</p>
+                </div>
+              </div>
+              <div class="byok-input-row">
+                <input id="byok-key-input" type="password" placeholder="Paste your XC Recon API Key..." autocomplete="off">
+                <button id="byok-test-btn" class="secondary btn-sm" type="button">Test Key</button>
+                <button id="byok-save-btn" class="btn btn-primary btn-sm" type="button">Verify &amp; Save Key</button>
+                <button id="byok-remove-btn" class="btn-danger-ghost btn-sm hidden" type="button">Remove Key</button>
+              </div>
+              <div id="byok-message" class="safe-note" role="status" aria-live="polite"></div>
+            </div>
+
+            <form id="recon-form" class="form-body">
+              <div>
+                <label class="field-label">Discovery Engine</label>
+                <div class="recon-mode-grid" role="radiogroup" aria-label="Discovery Engine Mode">
+                  <label class="recon-mode-option active" id="recon-mode-heyhack-label">
+                    <input type="radio" name="recon_mode" id="recon-mode-heyhack" value="heyhack" checked>
+                    <div class="recon-mode-content">
+                      <div class="recon-mode-title">
+                        <span>🔑 XC Recon</span>
+                        <span class="policy-pill client" id="recon-mode-heyhack-badge">BYOK Key Needed</span>
+                      </div>
+                      <div class="recon-mode-desc">External EASM deep subdomain enumeration via XC Recon API using your personal BYOK key</div>
+                    </div>
+                  </label>
+                  <label class="recon-mode-option is-disabled" id="recon-mode-native-label" aria-disabled="true">
+                    <input type="radio" name="recon_mode" id="recon-mode-native" value="native" disabled>
+                    <div class="recon-mode-content">
+                      <div class="recon-mode-title">
+                        <span>Built-in Fast Recon</span>
+                        <span class="policy-pill soon-pill">Soon</span>
+                      </div>
+                      <div class="recon-mode-desc">Zero-key CT Logs + Smart DNS + TLS SAN discovery — coming soon</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="recon-domain-port-row">
+                <div class="recon-domain-field">
+                  <label for="recon-domain" class="field-label">Authorized Root Domain for Subdomain Discovery</label>
+                  <input id="recon-domain" name="domain" type="text" placeholder="example.go.th" maxlength="253" autocomplete="off" required>
+                </div>
+                <div class="port-input-field">
+                  <label for="recon-ports" class="field-label">Target Port(s)</label>
+                  <input id="recon-ports" name="ports" type="text" value="443" placeholder="443, 8443" autocomplete="off">
+                </div>
+              </div>
+              <p class="safe-note" style="margin-top:-6px;">Default <code>443</code> · Enter comma-separated ports (e.g. <code>443, 8443</code>) to discover services on custom TLS ports via XC Recon.</p>
+              <label class="recon-consent">
+                <input id="recon-authorized" type="checkbox" required>
+                <span>I am authorized to run Subdomain Discovery on this domain and its subdomains.</span>
+              </label>
+              <div class="discovery-btn-row">
+                <button id="recon-submit" class="btn btn-primary" type="submit">Start XC Recon Discovery</button>
+                <button id="recon-import" class="secondary" type="submit" disabled>Import Previous XC Recon Results</button>
+              </div>
+              <p class="safe-note">Discovery results list HTTPS endpoints. Select discovered endpoints below to generate PQC &amp; CBOM reports in Asset Inventory.</p>
+            </form>
+            <div id="recon-message" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-header">
+              <div>
+                <div class="eyebrow">JOBS</div>
+                <h2>My Discovery Jobs</h2>
+                <p class="safe-note">Select discovered endpoints to run batch PQC &amp; CBOM assessment.</p>
+              </div>
+              <button id="recon-refresh" class="secondary btn-sm" type="button">Refresh</button>
+            </div>
+            <div id="recon-jobs"></div>
+          </div>
+        </div>
+      </section>
+
+      <input type="file" id="import-json-input" accept=".json,application/json" class="hidden">
+
+      <!-- VIEW 2: ASSET INVENTORY (Grouped by Domain per Row) -->
+      <section id="history-card" data-panel="history" hidden>
+        <div class="surface-card">
+          <div class="history-head">
+            <div>
+              <div class="eyebrow">MY ASSET INVENTORY</div>
+              <h2 data-i18n="Asset Inventory">Asset Inventory</h2>
+              <p id="history-meta">Loading inventory...</p>
+            </div>
+            <div class="toolbar-actions">
+              <button id="history-refresh" class="secondary" type="button">Refresh</button>
+              <button id="history-download-pdf-selected" class="secondary" type="button" disabled>📄 Download Selected Report</button>
+              <button id="history-download-selected" class="btn btn-primary" type="button" disabled>⬇ Download Selected CBOM</button>
+              <button id="history-delete-selected" class="btn-danger-ghost" type="button" disabled>Delete Selected</button>
+            </div>
+          </div>
+
+          <div id="history-error" class="error hidden" style="margin: 12px 26px;"></div>
+          <div id="inventory-queue-banner" class="inventory-queue-banner hidden" role="status" aria-live="polite"></div>
+
+          <!-- Quick Direct FQDN Scan Bar inside Asset Inventory -->
+          <form id="inventory-quick-scan-form" class="inventory-quick-scan">
+            <input id="inventory-quick-fqdn" type="text" placeholder="Quick scan FQDN(s) or IP(s) with optional :port (e.g. www.example.go.th, 10.1.10.105:8443)..." autocomplete="off">
+            <button id="inventory-quick-submit" class="btn btn-primary btn-sm" type="submit">+ Scan Target</button>
+          </form>
+
+          <div id="history-panel">
+            <div class="inventory-toolbar">
+              <div class="toolbar-left">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m20 20-3.5-3.5"></path>
+                  </svg>
+                  <input type="search" id="history-search-input" class="search-input" placeholder="Search domain, subdomain, port, cipher, or PQC group...">
+                </div>
+
+                <div class="filter-pills" role="group" aria-label="Inventory Filter">
+                  <button type="button" class="filter-pill active" data-filter="all">Show All</button>
+                  <button type="button" class="filter-pill" data-filter="pqc_all">PQC</button>
+                  <button type="button" class="filter-pill" data-filter="pqc_only">PQC only</button>
+                  <button type="button" class="filter-pill" data-filter="server_preference">PQC first (legacy fallback)</button>
+                  <button type="button" class="filter-pill" data-filter="client_preference">Client-driven PQC</button>
+                  <button type="button" class="filter-pill" data-filter="none">Classical Only</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width: 44px;"><input type="checkbox" id="history-select-all" aria-label="Select All"></th>
+                    <th>Domain</th>
+                    <th>Assessed Endpoints</th>
+                    <th>PQC Hybrid Ready</th>
+                    <th>Server PQC Policy</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="history-body"></tbody>
+              </table>
+            </div>
+            <button id="history-more" class="secondary hidden" style="margin: 12px 26px;">Load More</button>
+            <div class="inventory-footer-note">History is tied to your user account · Exported in CycloneDX v1.6 format.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: HOW IT WORKS (Interactive Presentation Canvas) -->
+      <section class="guide-panel" data-panel="guide" hidden>
+        <div class="fs-shell" id="fs-guide-root">
+          <!-- Top Flowscape Control Bar -->
+          <div class="fs-toolbar">
+            <div class="fs-toolbar-left">
+              <div class="fs-brand-badge">
+                <span class="fs-brand-dot">FLOW</span>
+                <div>
+                  <div class="fs-brand-title">How It Works</div>
+                  <div class="fs-brand-sub">Interactive Architecture Walkthrough</div>
+                </div>
+              </div>
+              <div class="fs-scenario-tabs" role="tablist" aria-label="Presentation Scenarios">
+                <button type="button" class="fs-scenario-tab active" role="tab" aria-selected="true" data-scenario="workflow">1. End-to-End Workflow</button>
+                <button type="button" class="fs-scenario-tab" role="tab" aria-selected="false" data-scenario="probing">2. 3-Level PQC Probing</button>
+                <button type="button" class="fs-scenario-tab" role="tab" aria-selected="false" data-scenario="discovery">3. XC Recon Discovery</button>
+              </div>
+            </div>
+            <div class="fs-toolbar-right">
+              <button type="button" class="fs-ctrl-btn primary" id="fs-play-btn">⏸ Pause flow</button>
+              <button type="button" class="fs-ctrl-btn" id="fs-reset-btn">↺ Reset</button>
+              <button type="button" class="fs-ctrl-btn" id="fs-present-btn">⛶ Present</button>
+            </div>
+          </div>
+
+          <!-- Dotted Architectural Canvas -->
+          <div class="fs-stage" id="fs-stage">
+            <button type="button" class="fs-reopen-narrative" id="fs-reopen-narrative" hidden>☰ Show Story Guide</button>
+
+            <!-- Left Floating Storytelling Card -->
+            <aside class="fs-narrative-card" id="fs-narrative-card" data-accent="red" aria-label="Walkthrough Narrative">
+              <div class="fs-narrative-head">
+                <div>
+                  <span class="fs-narrative-kicker" id="fs-kicker">END-TO-END PLATFORM</span>
+                  <h3 class="fs-narrative-title" id="fs-narrative-title">PQC Readiness &amp; CBOM Generator</h3>
+                </div>
+                <button type="button" class="fs-icon-btn" id="fs-collapse-narrative" title="Collapse guide" aria-label="Collapse guide">−</button>
+              </div>
+
+              <div class="fs-narrative-body" id="fs-narrative-body"></div>
+
+              <div class="fs-step-bar" id="fs-step-bar" hidden>
+                <div class="fs-step-dots" id="fs-step-dots"></div>
+                <div class="fs-step-nav">
+                  <button type="button" class="fs-step-btn" id="fs-step-prev">← Prev</button>
+                  <button type="button" class="fs-step-btn" id="fs-step-next">Next →</button>
+                </div>
+              </div>
+
+              <div class="fs-narrative-foot">
+                <button type="button" class="fs-walkthrough-cta" id="fs-walkthrough-btn">▶ Guided walkthrough · 5 steps</button>
+                <button type="button" class="fs-full-btn" id="fs-full-btn">Show full drawing</button>
+              </div>
+            </aside>
+
+            <!-- Center Interactive Diagram + Right Legend -->
+            <div class="fs-workspace">
+              <div class="fs-header-row">
+                <div class="fs-headline-block">
+                  <h2 class="fs-headline" id="fs-headline">Harvest now, decrypt later. Which endpoints are ready?</h2>
+                  <p class="fs-subtitle" id="fs-subtitle">Discover public TLS assets, probe real ML-KEM handshakes, classify server policy, and export audit-ready CycloneDX 1.6 CBOMs.</p>
+                </div>
+
+                <div class="fs-legend-card" aria-label="Diagram Legend">
+                  <button type="button" class="fs-legend-toggle" id="fs-legend-toggle">
+                    <span>Legend</span>
+                    <span id="fs-legend-chevron">▾</span>
+                  </button>
+                  <div class="fs-legend-body" id="fs-legend-body"></div>
+                </div>
+              </div>
+
+              <!-- Scenario-Specific Interactive Control Strip -->
+              <div class="fs-interactive-bar" id="fs-interactive-bar"></div>
+
+              <!-- Interactive Animated SVG Architecture Canvas -->
+              <div class="fs-svg-frame">
+                <svg class="fs-svg" id="fs-diagram-svg" viewBox="0 0 920 470" role="img" aria-label="Interactive PQC CBOM Architecture Diagram"></svg>
+              </div>
+
+              <div class="fs-canvas-hint">
+                <span>Click any node or verdict card to inspect live · Use <span class="fs-kbd">←</span> <span class="fs-kbd">→</span> to step · <span class="fs-kbd">Space</span> to play/pause · <span class="fs-kbd">Esc</span> to exit fullscreen</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Floating Contextual Action Dock when Multiple Domains are Checked -->
+<div class="floating-dock" id="floating-dock" role="region" aria-label="Bulk selection actions">
+  <span class="dock-count" id="dock-count-text">0 domains selected</span>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <button type="button" class="secondary btn-sm" id="dock-pdf-btn">📄 Download Selected Report</button>
+    <button type="button" class="btn btn-primary btn-sm" id="dock-download-btn">⬇ Download Selected CBOM</button>
+    <button type="button" class="secondary btn-sm" id="dock-clear-btn">Clear</button>
+  </div>
+</div>
+
+<!-- Delete Discovery Job Scope Confirmation Modal -->
+<div class="pqc-modal-backdrop" id="recon-delete-modal" role="dialog" aria-modal="true" aria-labelledby="recon-delete-modal-title" hidden>
+  <div class="pqc-modal-card">
+    <div class="pqc-modal-head">
+      <h3 id="recon-delete-modal-title">Delete Discovery Job</h3>
+      <button type="button" class="pqc-modal-close" id="recon-delete-close" aria-label="Close">×</button>
+    </div>
+    <div class="pqc-modal-body">
+      <p>Choose how you want to delete the discovery job for <strong id="recon-delete-domain" class="mono-chip"></strong>:</p>
+      <div class="pqc-modal-options">
+        <button type="button" class="pqc-modal-option-btn" id="recon-delete-local-btn">
+          <span class="pqc-modal-option-title">Delete from CBOM Generator only</span>
+          <span class="pqc-modal-option-desc">Removes this job from CBOM Generator while keeping the asset and scan history in XC Recon.</span>
+        </button>
+        <button type="button" class="pqc-modal-option-btn danger" id="recon-delete-both-btn">
+          <span class="pqc-modal-option-title">Delete from CBOM Generator &amp; XC Recon</span>
+          <span class="pqc-modal-option-desc">Removes this job here and permanently deletes the asset from your XC Recon account.</span>
+        </button>
+      </div>
+    </div>
+    <div class="pqc-modal-foot">
+      <button type="button" class="secondary btn-sm" id="recon-delete-cancel-btn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Dedicated A4 Print Container for Domain PQC & CBOM PDF Report -->
+<div id="pqc-domain-pdf-report" class="pqc-domain-pdf-report" hidden></div>
+
+<script src="/nav.js"></script>
+<script src="/app.js"></script>
+<script src="/pqc_recon.js"></script>
+<script src="/pqc.js"></script>
+<script src="/pqc_guide.js"></script>
+</body>
+</html>

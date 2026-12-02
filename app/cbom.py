@@ -1,0 +1,622 @@
+from __future__ import annotations
+
+import json
+import ssl
+import socket
+import struct
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlparse
+from datetime import datetime, timezone
+import uuid
+
+def build_cyclonedx_cbom(
+    hostname: str,
+    tls_version: str,
+    cipher: str,
+    cert_info: dict,
+    pqc_info: dict,
+    port: int = 443,
+    tls_versions: dict | None = None,
+) -> dict:
+    """Generate a valid CycloneDX 1.6 CBOM with Cryptography extensions."""
+    endpoint_display = f"[{hostname}]:{port}" if (":" in hostname and port != 443) else (f"{hostname}:{port}" if port != 443 else hostname)
+    bom_ref_host = f"{hostname}-{port}" if port != 443 else hostname
+    bom_ref_target = f"pkg:generic/endpoint/{bom_ref_host}@latest"
+    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    
+    cbom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "serialNumber": f"urn:uuid:{uuid.uuid4()}",
+        "version": 1,
+        "metadata": {
+            "timestamp": timestamp,
+            "tools": {
+                "components": [
+                    {
+                        "type": "application",
+                        "name": "CBOM Generator",
+                        "version": "1.0.0"
+                    }
+                ]
+            },
+            "component": {
+                "type": "application",
+                "name": f"HTTPS Endpoint: {endpoint_display}",
+                "bom-ref": bom_ref_target
+            }
+        },
+        "components": [],
+        "dependencies": [
+            {
+                "ref": bom_ref_target,
+                "dependsOn": []
+            }
+        ]
+    }
+    
+    # Analyze the TLS cipher suite
+    # Example format: TLS_AES_256_GCM_SHA384 or ECDHE-RSA-AES256-GCM-SHA384
+    components = cbom["components"]
+    dependencies = cbom["dependencies"][0]["dependsOn"]
+    
+    # 1. TLS Protocol Component(s) — emit all supported TLS versions (1.0 / 1.1 / 1.2 / 1.3)
+    supported_vers = []
+    if isinstance(tls_versions, dict):
+        for ver in ("1.0", "1.1", "1.2", "1.3"):
+            info = tls_versions.get(ver)
+            if isinstance(info, dict) and info.get("supported"):
+                supported_vers.append((ver, bool(info.get("deprecated", ver in ("1.0", "1.1")))))
+    if not supported_vers:
+        clean_ver = tls_version.replace("TLSv", "").replace("TLS ", "").strip() or "1.3"
+        supported_vers.append((clean_ver, clean_ver in ("1.0", "1.1")))
+
+    for ver_str, is_dep in supported_vers:
+        tls_ref = f"pkg:generic/protocol/tls@{ver_str.lower().replace(' ', '')}"
+        components.append({
+            "type": "cryptographic-asset",
+            "name": f"TLSv{ver_str}" if ver_str[0].isdigit() else ver_str,
+            "bom-ref": tls_ref,
+            "cryptoProperties": {
+                "assetType": "protocol",
+                "protocolProperties": {
+                    "type": "tls",
+                    "version": ver_str
+                }
+            },
+            "properties": [
+                {"name": "tls:deprecated", "value": "true" if is_dep else "false"}
+            ]
+        })
+        dependencies.append(tls_ref)
+
+    # 2. Key Exchange Component (including PQC if detected)
+    kex_name = "RSA" # Default fallback
+    is_pqc = pqc_info.get("pqc_supported", False)
+    group_name = pqc_info.get("group_name", "")
+    
+    if is_pqc:
+        kex_name = group_name
+        kex_alg = "hybrid" if "x25519" in group_name.lower() or "secp256r1" in group_name.lower() else "ml-kem"
+    elif "ECDHE" in cipher:
+        kex_name = "ECDHE"
+        kex_alg = "ecdh"
+    elif "DHE" in cipher:
+        kex_name = "DHE"
+        kex_alg = "dh"
+    else:
+        kex_alg = "rsa"
+        
+    kex_ref = f"pkg:generic/crypto/kex/{kex_name.lower()}@latest"
+    kex_comp = {
+        "type": "cryptographic-asset",
+        "name": f"Key Exchange: {kex_name}",
+        "bom-ref": kex_ref,
+        "cryptoProperties": {
+            "assetType": "algorithm",
+            "algorithmProperties": {
+                "primitive": "kem" if is_pqc else "key-agree",
+                "executionEnvironment": "software-plain-ram",
+                "cryptoFunctions": ["keygen", "encapsulate", "decapsulate"] if is_pqc else ["keygen", "keyderive"]
+            }
+        }
+    }
+
+    kex_comp["properties"] = [
+        {"name": "pqc:supported", "value": str(bool(is_pqc)).lower()},
+        {"name": "pqc:policy", "value": pqc_info.get("policy", "Classical Only")},
+        {"name": "pqc:policy_code", "value": pqc_info.get("policy_code", "none")},
+        {"name": "pqc:port", "value": str(port)},
+    ]
+        
+    components.append(kex_comp)
+    dependencies.append(kex_ref)
+    
+    # 3. Encryption Cipher Component
+    enc_name = "AES"
+    if "AES_256" in cipher or "AES256" in cipher:
+        enc_name = "AES-256"
+    elif "AES_128" in cipher or "AES128" in cipher:
+        enc_name = "AES-128"
+    elif "CHACHA20" in cipher:
+        enc_name = "ChaCha20"
+        
+    mode = "GCM"
+    if "GCM" in cipher:
+        mode = "GCM"
+    elif "POLY1305" in cipher:
+        mode = "Poly1305"
+    elif "CBC" in cipher:
+        mode = "CBC"
+        
+    enc_ref = f"pkg:generic/crypto/encryption/{enc_name.lower()}@latest"
+    components.append({
+        "type": "cryptographic-asset",
+        "name": f"Encryption: {enc_name}-{mode}",
+        "bom-ref": enc_ref,
+        "cryptoProperties": {
+            "assetType": "algorithm",
+            "algorithmProperties": {
+                "primitive": "ae" if mode in ["GCM", "Poly1305"] else "block-cipher",
+                "mode": mode.lower(),
+                "cryptoFunctions": ["encrypt", "decrypt"]
+            }
+        }
+    })
+    dependencies.append(enc_ref)
+    
+    # 4. Certificate Signature Algorithm Component
+    if cert_info and "signatureAlgorithm" in cert_info:
+        sig_alg = cert_info["signatureAlgorithm"]
+        sig_ref = f"pkg:generic/crypto/signature/{sig_alg.lower().replace(' ', '-')}@latest"
+        components.append({
+            "type": "cryptographic-asset",
+            "name": f"Certificate Signature: {sig_alg}",
+            "bom-ref": sig_ref,
+            "cryptoProperties": {
+                "assetType": "algorithm",
+                "algorithmProperties": {
+                    "primitive": "signature",
+                    "cryptoFunctions": ["sign", "verify"]
+                }
+            }
+        })
+        dependencies.append(sig_ref)
+
+    return cbom
+
+import re
+import subprocess
+
+PQC_GROUPS = (
+    "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:"
+    "MLKEM768:MLKEM1024:MLKEM512:"
+    "SecP256r1MLKEM512:x25519_mlkem512:p384_mlkem768:p521_mlkem1024:x448_mlkem768"
+)
+
+CLASSICAL_GROUPS = "X25519:P-256:P-384:P-521:ffdhe2048"
+
+PQC_KEYWORDS = ("mlkem", "kyber", "frodo", "bike", "hqc", "sntrup")
+
+
+import ipaddress
+
+def _is_ip_literal(hostname: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(hostname.strip("[]"))
+        if (
+            ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            raise ValueError("Loopback or link-local IP addresses are not permitted.")
+        return True
+    except ValueError as exc:
+        if "Loopback or link-local IP" in str(exc):
+            raise
+        return False
+
+
+def _is_pqc_group_name(name: str) -> bool:
+    if not name:
+        return False
+    low = name.lower()
+    return any(k in low for k in PQC_KEYWORDS)
+
+
+def _run_openssl_groups(hostname: str, port: int, groups: str, timeout: int = 6) -> dict:
+    """Run openssl s_client with specified groups and parse negotiated group and TLS info."""
+    is_ip = _is_ip_literal(hostname)
+    connect_target = f"[{hostname}]:{port}" if (is_ip and ":" in hostname and not hostname.startswith("[")) else f"{hostname}:{port}"
+    cmd = [
+        "openssl", "s_client",
+        "-provider", "default",
+        "-provider", "oqsprovider",
+        "-connect", connect_target,
+    ]
+    if is_ip:
+        cmd.append("-noservername")
+    else:
+        cmd.extend(["-servername", hostname])
+    cmd.extend([
+        "-groups", groups,
+        "-tlsextdebug",
+    ])
+    process = subprocess.run(cmd, input=b"", capture_output=True, timeout=timeout)
+    out = process.stdout.decode("utf-8", errors="ignore") + process.stderr.decode("utf-8", errors="ignore")
+
+    # Detect HelloRetryRequest (HRR) via key share extension length=2 (selected group) followed by full key share
+    ks_exts = re.findall(r'TLS server extension "key share" \(id=51\), len=(\d+)', out)
+    saw_hrr = len(ks_exts) >= 2 and ks_exts[0] == "2"
+
+    tls_version = None
+    cipher = None
+    m_proto = re.search(r"New,\s*(TLSv[^\s,]+),\s*Cipher is\s*([^\s\r\n]+)", out)
+    if m_proto:
+        tls_version = m_proto.group(1).strip()
+        cipher = m_proto.group(2).strip()
+    else:
+        m_ver = re.search(r"Protocol\s*:\s*([^\s\r\n]+)", out)
+        m_cip = re.search(r"Cipher\s*:\s*([^\s\r\n]+)", out)
+        if m_ver:
+            tls_version = m_ver.group(1).strip()
+        if m_cip and m_cip.group(1).strip() not in ("0000", "(NONE)"):
+            cipher = m_cip.group(1).strip()
+
+    m = re.search(r"Negotiated TLS1\.3 group:\s*([^\s\r\n]+)", out)
+    if m:
+        group = m.group(1).strip()
+        if group and group != "<NULL>":
+            return {
+                "ok": True,
+                "group": group,
+                "is_pqc": _is_pqc_group_name(group),
+                "saw_hrr": saw_hrr,
+                "tls_version": tls_version,
+                "cipher": cipher,
+            }
+
+    m_temp = re.search(r"(?:Server|Peer) Temp Key:\s*([^\r\n]+)", out)
+    if m_temp:
+        key_info = m_temp.group(1).strip()
+        parts = [p.strip() for p in key_info.split(",") if p.strip()]
+        group = parts[1] if len(parts) >= 2 and parts[0].upper() in ("ECDH", "DH") else parts[0]
+        return {
+            "ok": True,
+            "group": group,
+            "is_pqc": _is_pqc_group_name(key_info),
+            "saw_hrr": saw_hrr,
+            "tls_version": tls_version,
+            "cipher": cipher,
+        }
+
+    return {
+        "ok": False,
+        "group": None,
+        "is_pqc": False,
+        "saw_hrr": saw_hrr,
+        "tls_version": tls_version,
+        "cipher": cipher,
+    }
+
+
+def check_pqc_support(hostname: str, port: int = 443) -> dict:
+    """Check if the server supports PQC key exchange and classify its PQC preference/enforcement policy."""
+    try:
+        # Probe 1: Offer only PQC groups to determine if the server supports PQC at all
+        r1 = _run_openssl_groups(hostname, port, PQC_GROUPS, timeout=7)
+        if not r1["ok"] or not r1["is_pqc"]:
+            return {
+                "pqc_supported": False,
+                "is_hrr": False,
+                "group_name": "Classical",
+                "policy": "Classical Only",
+                "policy_code": "none",
+                "details": "Fallback to standard elliptic curve (e.g. X25519 / secp256r1) or PQC not supported",
+            }
+
+        pqc_group = r1["group"]
+
+        # Probe 2: Offer Classical groups FIRST (X25519 key share sent initially) and PQC group LAST
+        # - If server picks X25519/P-256, server allows classical AND follows Client Preference.
+        # - If server forces pqc_group (via HelloRetryRequest), server either prefers PQC or enforces PQC-only.
+        r2 = _run_openssl_groups(hostname, port, f"X25519:P-256:P-384:{pqc_group}", timeout=6)
+        if r2["ok"] and not r2["is_pqc"]:
+            return {
+                "pqc_supported": True,
+                "is_hrr": False,
+                "group_name": pqc_group,
+                "policy": "Client-driven PQC",
+                "policy_code": "client_preference",
+                "details": (
+                    f"Server follows client group order — uses classical ({r2['group']}) "
+                    f"if offered first, and only uses {pqc_group} when the client prioritizes PQC."
+                ),
+                "tls_version": r1.get("tls_version"),
+                "cipher": r1.get("cipher"),
+            }
+
+        # Probe 3: Offer Classical groups ONLY to distinguish PQC first (legacy fallback) vs PQC only
+        r3 = _run_openssl_groups(hostname, port, CLASSICAL_GROUPS, timeout=6)
+        if r3["ok"] and r3["group"]:
+            return {
+                "pqc_supported": True,
+                "is_hrr": True,
+                "group_name": pqc_group,
+                "policy": "PQC first (legacy fallback)",
+                "policy_code": "server_preference",
+                "details": (
+                    f"Server prioritizes {pqc_group} over classical via HelloRetryRequest "
+                    f"(Classical fallback: {r3['group']})"
+                ),
+                "tls_version": r1.get("tls_version"),
+                "cipher": r1.get("cipher"),
+            }
+
+        return {
+            "pqc_supported": True,
+            "is_hrr": True,
+            "group_name": pqc_group,
+            "policy": "PQC only",
+            "policy_code": "pqc_only",
+            "details": f"Server strictly enforces PQC ({pqc_group}) and rejects classical key exchange",
+            "tls_version": r1.get("tls_version"),
+            "cipher": r1.get("cipher"),
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "pqc_supported": False,
+            "is_hrr": False,
+            "group_name": "Classical",
+            "policy": "Classical Only",
+            "policy_code": "none",
+            "error": "Connection timed out",
+        }
+    except Exception as e:
+        return {
+            "pqc_supported": False,
+            "is_hrr": False,
+            "group_name": "Classical",
+            "policy": "Classical Only",
+            "policy_code": "none",
+            "error": str(e),
+        }
+
+
+LEGACY_TLS_CIPHERS = (
+    (0xC014, "ECDHE-RSA-AES256-SHA"),
+    (0xC013, "ECDHE-RSA-AES128-SHA"),
+    (0xC00A, "ECDHE-ECDSA-AES256-SHA"),
+    (0xC009, "ECDHE-ECDSA-AES128-SHA"),
+    (0x0039, "DHE-RSA-AES256-SHA"),
+    (0x0033, "DHE-RSA-AES128-SHA"),
+    (0x0035, "AES256-SHA"),
+    (0x002F, "AES128-SHA"),
+    (0xC012, "ECDHE-RSA-DES-CBC3-SHA"),
+    (0xC008, "ECDHE-ECDSA-DES-CBC3-SHA"),
+    (0x000A, "DES-CBC3-SHA"),
+    (0x0005, "RC4-SHA"),
+    (0x0004, "RC4-MD5"),
+)
+LEGACY_TLS_CIPHER_NAMES = dict(LEGACY_TLS_CIPHERS)
+
+
+def _raw_tls_version_probe(hostname: str, port: int, version_tuple: tuple[int, int], timeout: int = 5) -> dict:
+    """Send a raw TLS 1.0 (3,1) or TLS 1.1 (3,2) ClientHello and verify ServerHello version."""
+    is_ip = _is_ip_literal(hostname)
+    major, minor = version_tuple
+    ver_bytes = bytes([major, minor])
+
+    ciphers_bytes = b"".join(struct.pack("!H", cid) for cid, _ in LEGACY_TLS_CIPHERS)
+    exts = bytearray()
+    if not is_ip:
+        host_b = hostname.encode("ascii", errors="ignore")
+        sni_entry = b"\x00" + struct.pack("!H", len(host_b)) + host_b
+        sni_list = struct.pack("!H", len(sni_entry)) + sni_entry
+        exts += struct.pack("!HH", 0x0000, len(sni_list)) + sni_list
+    # supported_groups (secp256r1, secp384r1, secp521r1)
+    groups_data = struct.pack("!HHHH", 6, 0x0017, 0x0018, 0x0019)
+    exts += struct.pack("!HH", 0x000A, len(groups_data)) + groups_data
+    # ec_point_formats (uncompressed)
+    exts += struct.pack("!HHBB", 0x000B, 2, 1, 0)
+    # renegotiation_info (empty)
+    exts += struct.pack("!HHB", 0xFF01, 1, 0)
+
+    body = (
+        ver_bytes
+        + os.urandom(32)
+        + b"\x00"
+        + struct.pack("!H", len(ciphers_bytes)) + ciphers_bytes
+        + b"\x01\x00"
+        + struct.pack("!H", len(exts)) + bytes(exts)
+    )
+    hs = b"\x01" + len(body).to_bytes(3, "big") + body
+    record = b"\x16" + ver_bytes + struct.pack("!H", len(hs)) + hs
+
+    try:
+        with socket.create_connection((hostname, port), timeout=timeout) as sock:
+            sock.settimeout(timeout)
+            sock.sendall(record)
+            hdr = b""
+            while len(hdr) < 5:
+                chunk = sock.recv(5 - len(hdr))
+                if not chunk:
+                    return {"supported": False, "cipher": None}
+                hdr += chunk
+            content_type, rec_maj, rec_min, rec_len = struct.unpack("!BBBH", hdr)
+            if content_type != 0x16 or rec_len < 42 or rec_len > 16384:
+                return {"supported": False, "cipher": None}
+            payload = b""
+            while len(payload) < rec_len:
+                chunk = sock.recv(rec_len - len(payload))
+                if not chunk:
+                    break
+                payload += chunk
+            if len(payload) < 42 or payload[0] != 0x02:
+                return {"supported": False, "cipher": None}
+            srv_maj, srv_min = payload[4], payload[5]
+            if (srv_maj, srv_min) != version_tuple:
+                return {"supported": False, "cipher": None}
+            sid_len = payload[38]
+            cipher_offset = 39 + sid_len
+            cipher_name = None
+            if len(payload) >= cipher_offset + 2:
+                cid = struct.unpack("!H", payload[cipher_offset:cipher_offset + 2])[0]
+                cipher_name = LEGACY_TLS_CIPHER_NAMES.get(cid, f"0x{cid:04X}")
+            return {"supported": True, "cipher": cipher_name}
+    except Exception:
+        return {"supported": False, "cipher": None}
+
+
+def _probe_single_tls_version(hostname: str, port: int, ver_label: str, timeout: int = 5) -> dict:
+    """Probe whether target accepts a specific TLS protocol version ('1.0', '1.1', '1.2', '1.3')."""
+    if ver_label in ("1.0", "1.1"):
+        vt = (3, 1) if ver_label == "1.0" else (3, 2)
+        raw = _raw_tls_version_probe(hostname, port, vt, timeout=timeout)
+        return {"supported": bool(raw.get("supported")), "cipher": raw.get("cipher"), "deprecated": True}
+
+    is_ip = _is_ip_literal(hostname)
+    connect_target = f"[{hostname}]:{port}" if (is_ip and ":" in hostname and not hostname.startswith("[")) else f"{hostname}:{port}"
+
+    flag = "-tls1_2" if ver_label == "1.2" else "-tls1_3"
+    expected_proto = ("TLSv1.2",) if ver_label == "1.2" else ("TLSv1.3",)
+
+    cmd = ["openssl", "s_client"]
+    if ver_label == "1.3":
+        cmd.extend(["-provider", "default", "-provider", "oqsprovider"])
+    cmd.extend(["-connect", connect_target])
+    if is_ip:
+        cmd.append("-noservername")
+    else:
+        cmd.extend(["-servername", hostname])
+    cmd.append(flag)
+    if ver_label == "1.3":
+        cmd.extend(["-groups", f"{PQC_GROUPS}:{CLASSICAL_GROUPS}"])
+
+    try:
+        proc = subprocess.run(cmd, input=b"", capture_output=True, timeout=timeout)
+        out = proc.stdout.decode("utf-8", errors="ignore") + proc.stderr.decode("utf-8", errors="ignore")
+        proto = None
+        cipher = None
+        m_proto = re.search(r"New,\s*(TLSv[^\s,]+),\s*Cipher is\s*([^\s\r\n]+)", out)
+        if m_proto:
+            proto = m_proto.group(1).strip()
+            cipher = m_proto.group(2).strip()
+        else:
+            m_ver = re.search(r"Protocol\s*:\s*([^\s\r\n]+)", out)
+            m_cip = re.search(r"Cipher\s*:\s*([^\s\r\n]+)", out)
+            if m_ver:
+                proto = m_ver.group(1).strip()
+            if m_cip and m_cip.group(1).strip() not in ("0000", "(NONE)"):
+                cipher = m_cip.group(1).strip()
+        if proto in expected_proto and cipher and cipher not in ("0000", "(NONE)"):
+            return {"supported": True, "cipher": cipher, "deprecated": False}
+    except Exception:
+        pass
+
+    return {"supported": False, "cipher": None, "deprecated": False}
+
+
+def check_tls_versions(hostname: str, port: int = 443) -> dict:
+    """Actively probe TLS 1.0, 1.1, 1.2, and 1.3 in parallel."""
+    versions = ("1.0", "1.1", "1.2", "1.3")
+    results: dict[str, dict] = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        future_map = {
+            pool.submit(_probe_single_tls_version, hostname, port, v, 5): v
+            for v in versions
+        }
+        for fut, ver in future_map.items():
+            try:
+                results[ver] = fut.result()
+            except Exception:
+                results[ver] = {"supported": False, "cipher": None, "deprecated": ver in ("1.0", "1.1")}
+    return {v: results.get(v, {"supported": False, "cipher": None, "deprecated": v in ("1.0", "1.1")}) for v in versions}
+
+
+def generate_cbom(uri: str) -> dict:
+    """Main entrypoint to generate CBOM for a given URI."""
+    if "://" not in uri:
+        uri = "https://" + uri.strip()
+    parsed = urlparse(uri)
+    hostname = parsed.hostname
+    port = parsed.port or 443
+    
+    if not hostname:
+        raise ValueError("Invalid URI")
+    is_ip = _is_ip_literal(hostname)
+        
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    
+    tls_version = "Unknown"
+    cipher = "Unknown"
+    cert_info = {}
+    conn_error = None
+    
+    try:
+        with socket.create_connection((hostname, port), timeout=5) as sock:
+            with ctx.wrap_socket(sock, server_hostname=None if is_ip else hostname) as ssock:
+                tls_version = ssock.version()
+                cipher = ssock.cipher()[0]
+                cert = ssock.getpeercert(binary_form=True)
+                try:
+                    from cryptography import x509
+                    from cryptography.hazmat.backends import default_backend
+                    parsed_cert = x509.load_der_x509_certificate(cert, default_backend())
+                    cert_info["signatureAlgorithm"] = parsed_cert.signature_algorithm_oid._name
+                except ImportError:
+                    cert_info["signatureAlgorithm"] = "sha256WithRSAEncryption"
+    except Exception as e:
+        conn_error = e
+        
+    pqc_info = check_pqc_support(hostname, port)
+    tls_versions = check_tls_versions(hostname, port)
+    if pqc_info.get("pqc_supported") and not tls_versions.get("1.3", {}).get("supported"):
+        tls_versions["1.3"] = {
+            "supported": True,
+            "cipher": pqc_info.get("cipher") or "TLS_AES_256_GCM_SHA384",
+            "deprecated": False,
+        }
+    supported_tls_versions = [v for v in ("1.0", "1.1", "1.2", "1.3") if tls_versions.get(v, {}).get("supported")]
+    has_deprecated_tls = any(v in ("1.0", "1.1") for v in supported_tls_versions)
+
+    if conn_error is not None:
+        if pqc_info.get("pqc_supported"):
+            tls_version = pqc_info.get("tls_version") or "TLSv1.3"
+            cipher = pqc_info.get("cipher") or "TLS_AES_256_GCM_SHA384"
+        elif supported_tls_versions:
+            highest = supported_tls_versions[-1]
+            tls_version = f"TLSv{highest}"
+            cipher = tls_versions[highest].get("cipher") or "Unknown"
+        else:
+            raise RuntimeError(f"Connection failed: {conn_error}")
+    
+    endpoint_label = f"[{hostname}]:{port}" if (is_ip and ":" in hostname and port != 443) else (f"{hostname}:{port}" if port != 443 else hostname)
+    cbom = build_cyclonedx_cbom(
+        hostname,
+        tls_version,
+        cipher,
+        cert_info,
+        pqc_info,
+        port=port,
+        tls_versions=tls_versions,
+    )
+    
+    return {
+        "hostname": endpoint_label,
+        "host": hostname,
+        "port": port,
+        "tls_version": tls_version,
+        "tls_versions": tls_versions,
+        "supported_tls_versions": supported_tls_versions,
+        "has_deprecated_tls": has_deprecated_tls,
+        "cipher": cipher,
+        "pqc": pqc_info,
+        "cbom": cbom,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }

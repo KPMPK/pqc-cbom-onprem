@@ -1,0 +1,26 @@
+services:
+  pqc-cbom:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pqc-cbom-onprem:latest
+    container_name: pqc-cbom-onprem
+    restart: unless-stopped
+    ports:
+      - "${PQC_PORT:-8080}:8080"
+    environment:
+      STANDALONE_PQC: "true"
+      ONPREM_ORG_NAME: "${ONPREM_ORG_NAME:-On-Premise}"
+      PQC_DATA_DIR: "/data"
+      RECON_KEY_SECRET: "${RECON_KEY_SECRET:-}"
+    volumes:
+      - pqc_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  pqc_data:
