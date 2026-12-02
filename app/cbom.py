@@ -11,6 +11,75 @@ from urllib.parse import urlparse
 from datetime import datetime, timezone
 import uuid
 
+KEX_OID_MAP = {
+    "x25519": "1.3.101.110",
+    "x448": "1.3.101.111",
+    "p-256": "1.2.840.10045.3.1.7",
+    "prime256v1": "1.2.840.10045.3.1.7",
+    "secp256r1": "1.2.840.10045.3.1.7",
+    "p-384": "1.3.132.0.34",
+    "secp384r1": "1.3.132.0.34",
+    "p-521": "1.3.132.0.35",
+    "secp521r1": "1.3.132.0.35",
+    "ecdhe": "1.2.840.10045.2.1",
+    "dhe": "1.2.840.113549.1.3.1",
+    "ffdhe2048": "1.2.840.113549.1.3.1",
+    "rsa": "1.2.840.113549.1.1.1",
+    "mlkem512": "2.16.840.1.101.3.4.4.1",
+    "ml-kem-512": "2.16.840.1.101.3.4.4.1",
+    "secp256r1mlkem512": "2.16.840.1.101.3.4.4.1",
+    "x25519_mlkem512": "2.16.840.1.101.3.4.4.1",
+    "mlkem768": "2.16.840.1.101.3.4.4.2",
+    "ml-kem-768": "2.16.840.1.101.3.4.4.2",
+    "x25519mlkem768": "2.16.840.1.101.3.4.4.2",
+    "secp256r1mlkem768": "2.16.840.1.101.3.4.4.2",
+    "p384_mlkem768": "2.16.840.1.101.3.4.4.2",
+    "x448_mlkem768": "2.16.840.1.101.3.4.4.2",
+    "mlkem1024": "2.16.840.1.101.3.4.4.3",
+    "ml-kem-1024": "2.16.840.1.101.3.4.4.3",
+    "secp384r1mlkem1024": "2.16.840.1.101.3.4.4.3",
+    "p521_mlkem1024": "2.16.840.1.101.3.4.4.3",
+}
+
+ENC_OID_MAP = {
+    ("AES-128", "GCM"): "2.16.840.1.101.3.4.1.6",
+    ("AES-256", "GCM"): "2.16.840.1.101.3.4.1.46",
+    ("AES-128", "CBC"): "2.16.840.1.101.3.4.1.2",
+    ("AES-256", "CBC"): "2.16.840.1.101.3.4.1.42",
+    ("AES-128", "CCM"): "2.16.840.1.101.3.4.1.7",
+    ("AES-256", "CCM"): "2.16.840.1.101.3.4.1.47",
+    ("ChaCha20", "Poly1305"): "1.2.840.113549.1.9.16.3.18",
+}
+
+SIG_OID_MAP = {
+    "sha256withrsaencryption": "1.2.840.113549.1.1.11",
+    "sha384withrsaencryption": "1.2.840.113549.1.1.12",
+    "sha512withrsaencryption": "1.2.840.113549.1.1.13",
+    "sha1withrsaencryption": "1.2.840.113549.1.1.5",
+    "rsassapss": "1.2.840.113549.1.1.10",
+    "ecdsa-with-sha256": "1.2.840.10045.4.3.2",
+    "ecdsa-with-sha384": "1.2.840.10045.4.3.3",
+    "ecdsa-with-sha512": "1.2.840.10045.4.3.4",
+    "ecdsa-with-sha1": "1.2.840.10045.4.1",
+    "ed25519": "1.3.101.112",
+    "ed448": "1.3.101.113",
+}
+
+
+def _lookup_kex_oid(kex_name: str, is_pqc: bool) -> str | None:
+    low = (kex_name or "").strip().lower()
+    if low in KEX_OID_MAP:
+        return KEX_OID_MAP[low]
+    if is_pqc:
+        if "1024" in low:
+            return "2.16.840.1.101.3.4.4.3"
+        if "512" in low:
+            return "2.16.840.1.101.3.4.4.1"
+        if "768" in low or "mlkem" in low or "kyber" in low:
+            return "2.16.840.1.101.3.4.4.2"
+    return None
+
+
 def build_cyclonedx_cbom(
     hostname: str,
     tls_version: str,
@@ -136,14 +205,19 @@ def build_cyclonedx_cbom(
     if detected_curve:
         alg_props["curve"] = detected_curve
 
+    kex_crypto_props = {
+        "assetType": "algorithm",
+        "algorithmProperties": alg_props
+    }
+    kex_oid = _lookup_kex_oid(kex_name, is_pqc)
+    if kex_oid:
+        kex_crypto_props["oid"] = kex_oid
+
     kex_comp = {
         "type": "cryptographic-asset",
         "name": f"Key Exchange: {kex_name}",
         "bom-ref": kex_ref,
-        "cryptoProperties": {
-            "assetType": "algorithm",
-            "algorithmProperties": alg_props
-        }
+        "cryptoProperties": kex_crypto_props
     }
 
     kex_comp["properties"] = [
@@ -174,18 +248,22 @@ def build_cyclonedx_cbom(
         mode = "CBC"
         
     enc_ref = f"pkg:generic/crypto/encryption/{enc_name.lower()}@latest"
+    enc_crypto_props = {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+            "primitive": "ae" if mode in ["GCM", "Poly1305"] else "block-cipher",
+            "mode": mode.lower(),
+            "cryptoFunctions": ["encrypt", "decrypt"]
+        }
+    }
+    enc_oid = ENC_OID_MAP.get((enc_name, mode))
+    if enc_oid:
+        enc_crypto_props["oid"] = enc_oid
     components.append({
         "type": "cryptographic-asset",
         "name": f"Encryption: {enc_name}-{mode}",
         "bom-ref": enc_ref,
-        "cryptoProperties": {
-            "assetType": "algorithm",
-            "algorithmProperties": {
-                "primitive": "ae" if mode in ["GCM", "Poly1305"] else "block-cipher",
-                "mode": mode.lower(),
-                "cryptoFunctions": ["encrypt", "decrypt"]
-            }
-        }
+        "cryptoProperties": enc_crypto_props
     })
     dependencies.append(enc_ref)
     
@@ -193,17 +271,21 @@ def build_cyclonedx_cbom(
     if cert_info and "signatureAlgorithm" in cert_info:
         sig_alg = cert_info["signatureAlgorithm"]
         sig_ref = f"pkg:generic/crypto/signature/{sig_alg.lower().replace(' ', '-')}@latest"
+        sig_crypto_props = {
+            "assetType": "algorithm",
+            "algorithmProperties": {
+                "primitive": "signature",
+                "cryptoFunctions": ["sign", "verify"]
+            }
+        }
+        sig_oid = cert_info.get("signatureAlgorithmOid") or SIG_OID_MAP.get(sig_alg.strip().lower())
+        if sig_oid:
+            sig_crypto_props["oid"] = sig_oid
         components.append({
             "type": "cryptographic-asset",
             "name": f"Certificate Signature: {sig_alg}",
             "bom-ref": sig_ref,
-            "cryptoProperties": {
-                "assetType": "algorithm",
-                "algorithmProperties": {
-                    "primitive": "signature",
-                    "cryptoFunctions": ["sign", "verify"]
-                }
-            }
+            "cryptoProperties": sig_crypto_props
         })
         dependencies.append(sig_ref)
 
@@ -601,8 +683,10 @@ def generate_cbom(uri: str) -> dict:
                     from cryptography.hazmat.backends import default_backend
                     parsed_cert = x509.load_der_x509_certificate(cert, default_backend())
                     cert_info["signatureAlgorithm"] = parsed_cert.signature_algorithm_oid._name
+                    cert_info["signatureAlgorithmOid"] = parsed_cert.signature_algorithm_oid.dotted_string
                 except ImportError:
                     cert_info["signatureAlgorithm"] = "sha256WithRSAEncryption"
+                    cert_info["signatureAlgorithmOid"] = "1.2.840.113549.1.1.11"
     except Exception as e:
         conn_error = e
         
