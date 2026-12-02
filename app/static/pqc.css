@@ -960,6 +960,97 @@ input[type="checkbox"] {
   font-weight: 700;
 }
 
+.nist-level-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.nist-level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.nist-level-pill.lvl-5 {
+  background: rgba(13, 148, 136, 0.14);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.36);
+}
+
+.nist-level-pill.lvl-3 {
+  background: var(--green-bg);
+  color: var(--green);
+  border: 1px solid var(--green-border);
+}
+
+.nist-level-pill.lvl-1 {
+  background: rgba(0, 113, 227, 0.12);
+  color: var(--accent);
+  border: 1px solid rgba(0, 113, 227, 0.32);
+}
+
+.nist-level-pill.lvl-0 {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid rgba(220, 38, 38, 0.32);
+}
+
+.nist-level-pill.lvl-mixed {
+  background: var(--yellow-bg);
+  color: var(--yellow);
+  border: 1px solid var(--yellow-border);
+}
+
+[data-theme="dark"] .nist-level-pill.lvl-5 {
+  background: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.38);
+}
+
+.nist-level-sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.pdf-nist-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 7.5pt;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pdf-nist-pill.lvl-5,
+.pdf-nist-pill.lvl-3 {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.pdf-nist-pill.lvl-1 {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #93c5fd;
+}
+
+.pdf-nist-pill.lvl-0 {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
 .pdf-tls-chip {
   display: inline-block;
   font-family: var(--font-mono);

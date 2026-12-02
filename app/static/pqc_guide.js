@@ -75,16 +75,16 @@
       id: "inventory",
       shortLabel: "4. Asset Inventory",
       kicker: "STEP 4 OF 5 · CRYPTOGRAPHIC INVENTORY",
-      title: "Root-Domain Grouping, TLS Chips & Filters",
+      title: "Root-Domain Grouping, NIST Levels & Filters",
       accent: "blue",
       nodes: ["wf-engine", "wf-inventory"],
       flows: ["wf-f7"],
       paragraphs: [
-        "Every completed assessment is persisted in the isolated local database and grouped by <strong>Root Domain</strong> inside <code>Asset Inventory</code> — tracking each custom port separately with live <strong>TLS 1.0–1.3 version chips</strong> (flagging deprecated TLS 1.0/1.1 in red).",
+        "Every completed assessment is grouped by <strong>Root Domain</strong> inside <code>Asset Inventory</code> — displaying per-port <strong>TLS 1.0–1.3 chips</strong> (red warnings on deprecated TLS 1.0/1.1) and each endpoint's <strong>NIST Quantum Level</strong> (<code>Level 0</code>–<code>Level 5</code>).",
         "Use the hierarchical <strong>Inventory Filter</strong> in the left sidebar to inspect <code>Show All</code>, all <code>PQC</code> endpoints, or drill into <code>PQC only</code>, <code>PQC first (legacy fallback)</code>, <code>Client-driven PQC</code>, and <code>Classical Only</code>."
       ],
-      calloutLabel: "ENTERPRISE VISIBILITY",
-      callout: "One click toggles subdomain drill-downs, deprecated TLS alerts, and hierarchical policy filters across thousands of endpoints."
+      calloutLabel: "WHAT IS nistQuantumSecurityLevel?",
+      callout: "A CycloneDX v1.6 / NIST score (0–5): Level 0 = Quantum-Vulnerable (RSA/ECDSA/X25519), Level 1 = ML-KEM-512 / AES-128, Level 3 = ML-KEM-768, Level 5 = ML-KEM-1024 / AES-256."
     },
     {
       id: "deliverables",
@@ -95,8 +95,9 @@
       nodes: ["wf-inventory", "wf-cbom", "wf-pdf"],
       flows: ["wf-f8", "wf-f9"],
       paragraphs: [
-        "Export schema-validated <strong>CycloneDX v1.6 CBOM JSON</strong> (single or bulk bundles) covering all <strong>4 official cryptographic asset types</strong>: <code>protocol</code> (TLS 1.0–1.3 + <code>cipherSuites</code>), <code>algorithm</code> (with official <strong>OIDs</strong>), X.509 <code>certificate</code> (subject, issuer, validity), and <code>related-crypto-material</code> (subject public key &amp; size).",
-        "Click <strong>Download Report</strong> to generate presentation-ready English A4 Assessment Reports featuring PQC policy readiness, deprecated TLS 1.0/1.1 exposure, and remediation guidance for a full domain, single endpoint, or custom selection."
+        "Export schema-validated <strong>CycloneDX v1.6 CBOM JSON</strong> covering all <strong>4 official asset types</strong>: <code>protocol</code> (TLS 1.0–1.3 + <code>cipherSuites</code>), <code>algorithm</code> (with official <strong>OIDs</strong>, <code>classicalSecurityLevel</code>, and <code>nistQuantumSecurityLevel</code>), X.509 <code>certificate</code>, and <code>related-crypto-material</code> (subject public key).",
+        "<code>nistQuantumSecurityLevel</code> (0–5) lets automated PQC tools grade every algorithm without guessing: <strong>0</strong> = quantum-vulnerable classical public key (RSA/ECDSA/X25519); <strong>1</strong> = AES-128 / ML-KEM-512; <strong>3</strong> = ML-KEM-768; <strong>5</strong> = AES-256 / ChaCha20 / ML-KEM-1024.",
+        "Click <strong>Download Report</strong> to generate presentation-ready English A4 PDF reports with PQC readiness, NIST Quantum Levels, and deprecated TLS 1.0/1.1 exposure."
       ],
       calloutLabel: "ECOSYSTEM INTEROPERABILITY",
       callout: "Zero-warning CycloneDX 1.6 compliance — ready for sbomify, OWASP CycloneDX Sunshine, CBOMkit, and GRC pipelines."
@@ -123,8 +124,8 @@
         "<strong>Probe 1 (PQC-Only Offer)</strong> sends a TLS 1.3 ClientHello offering only Post-Quantum hybrid groups such as <code>X25519MLKEM768</code>.",
         "Because the server has no ML-KEM support configured, it rejects the PQC handshake. The engine then captures the actual negotiated classical group (e.g., <code>X25519</code> or <code>P-256</code> with its official OID) alongside TLS 1.0–1.3 checks and classifies the endpoint as <strong>Classical Only</strong>."
       ],
-      calloutLabel: "SECURITY POSTURE",
-      callout: "Exposed to Harvest-Now, Decrypt-Later (HNDL) attacks. Prioritize TLS stack or ADC upgrade to enable ML-KEM."
+      calloutLabel: "SECURITY POSTURE · NIST QUANTUM LEVEL 0",
+      callout: "nistQuantumSecurityLevel = 0 (Quantum-Vulnerable). Exposed to Harvest-Now, Decrypt-Later (HNDL) attacks — upgrade TLS stack or ADC to ML-KEM (Level 3+)."
     },
     client_preference: {
       id: "client_preference",
@@ -167,8 +168,8 @@
         "<strong>Probe 1 succeeds</strong> with ML-KEM. In <strong>Probe 2</strong> (classical listed first), the server overrides the client's classical key share by issuing a <strong>HelloRetryRequest (HRR)</strong> forcing <code>X25519MLKEM768</code>.",
         "Finally, <strong>Probe 3</strong> offers <em>only</em> classical groups to simulate a legacy client. The server gracefully allows fallback, earning the optimal migration classification: <strong>PQC first (legacy fallback)</strong>."
       ],
-      calloutLabel: "RECOMMENDED MIGRATION TARGET",
-      callout: "Maximizes Post-Quantum protection for every capable client via HRR without breaking legacy integrations."
+      calloutLabel: "RECOMMENDED MIGRATION TARGET · NIST LEVEL 3",
+      callout: "Maximizes Post-Quantum protection (X25519MLKEM768 = nistQuantumSecurityLevel 3) via HRR without breaking legacy integrations."
     },
     pqc_only: {
       id: "pqc_only",
@@ -189,8 +190,8 @@
         "<strong>Probe 1 succeeds</strong> and <strong>Probe 2 triggers HelloRetryRequest (HRR)</strong> forcing ML-KEM — proving strong server-side PQC priority.",
         "In <strong>Probe 3 (Classical-Only Offer)</strong>, the server refuses the connection completely with a handshake alert. No classical downgrade is possible: <strong>PQC only</strong>."
       ],
-      calloutLabel: "MAXIMUM QUANTUM ASSURANCE",
-      callout: "Zero classical key-exchange surface. Ideal for high-assurance internal services and strict quantum-safe zones."
+      calloutLabel: "MAXIMUM QUANTUM ASSURANCE · NIST LEVEL 3 / 5",
+      callout: "Zero classical key-exchange surface — strictly enforces ML-KEM (nistQuantumSecurityLevel 3 for ML-KEM-768, Level 5 for ML-KEM-1024)."
     }
   };
 
@@ -684,7 +685,7 @@
     drawNodeCard(layerNodes, {
       id: "wf-inventory", x: 272, y: 326, w: 218, h: 98,
       title: "Asset Inventory",
-      lines: ["Grouped by Root Domain", "Per-port TLS 1.0–1.3 chips", "Hierarchical policy filter"],
+      lines: ["Grouped by Root Domain", "TLS 1.0–1.3 & NIST Level (0–5)", "Hierarchical policy filter"],
       badge: "Multi-Domain View",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
@@ -813,7 +814,7 @@
     drawNodeCard(layerNodes, {
       id: "wf-cbom", x: 550, y: 310, w: 176, h: 118,
       title: "CycloneDX 1.6 CBOM",
-      lines: ["4 asset types + OIDs", "Protocol · Alg · Cert · Key", "0-warning valid JSON", "sbomify & CBOMkit ready"],
+      lines: ["4 asset types + OIDs", "nistQuantumSecurityLevel", "Protocol · Alg · Cert · Key", "sbomify & CBOMkit ready"],
       badge: "Level-2 CBOM JSON",
       badgeColor: COLORS.green,
       accentStroke: COLORS.green,
@@ -1470,7 +1471,7 @@
         accent: "red",
         paragraphs: [
           "<strong>Cryptographic Bill of Materials (CBOM) Generator</strong> actively assesses internet-facing and internal TLS endpoints across standard or custom ports for Post-Quantum Cryptography (NIST ML-KEM) readiness and deprecated TLS 1.0/1.1 exposure.",
-          "Enter FQDNs/IPs directly or discover subdomains via <strong>XC Recon</strong>. Six parallel workers execute real <strong>OpenSSL 3.5.7 + oqsprovider</strong> handshakes to classify 4 server policies, then export <strong>Level-2 CycloneDX 1.6 CBOMs</strong> (all 4 asset types + official OIDs) and <strong>Executive PDF reports</strong>."
+          "Six parallel workers execute real <strong>OpenSSL 3.5.7 + oqsprovider</strong> handshakes to classify 4 server policies and assign each algorithm's CycloneDX v1.6 <code>nistQuantumSecurityLevel</code> (<strong>0</strong> = Quantum-Vulnerable, <strong>1</strong> = ML-KEM-512, <strong>3</strong> = ML-KEM-768, <strong>5</strong> = ML-KEM-1024), then export <strong>Level-2 CBOMs</strong> and <strong>Executive PDF reports</strong>."
         ],
         calloutLabel: "INTERACTIVE PRESENTATION TIP",
         callout: "Click any component in the diagram to inspect that stage, or launch the 5-step Guided Walkthrough below.",
@@ -1575,6 +1576,11 @@
       addDotItem(COLORS.blue, "PQC CBOM Engine");
       addDotItem(COLORS.slate, "Target TLS Ports");
       addDotItem(COLORS.green, "CBOM & Report Output");
+      addSection("NIST Quantum Level");
+      addDotItem(COLORS.red, "Level 0: Vulnerable (RSA/ECC)");
+      addDotItem(COLORS.blue, "Level 1: ML-KEM-512 / AES-128");
+      addDotItem(COLORS.green, "Level 3: ML-KEM-768");
+      addDotItem(COLORS.teal, "Level 5: ML-KEM-1024 / AES-256");
       addSection("Flows");
       addLineItem(COLORS.green, "ML-KEM Hybrid Probe", false);
       addLineItem(COLORS.amber, "HRR / Cert Response", true);
@@ -1585,6 +1591,10 @@
       addDotItem(COLORS.yellow, "PQC first (legacy fallback)");
       addDotItem(COLORS.orange, "Client-driven PQC");
       addDotItem(COLORS.red, "Classical Only");
+      addSection("NIST Quantum Level (CBOM)");
+      addDotItem(COLORS.red, "Level 0: Classical (X25519/RSA)");
+      addDotItem(COLORS.green, "Level 3: X25519MLKEM768");
+      addDotItem(COLORS.teal, "Level 5: ML-KEM-1024");
       addSection("Probe Signals");
       addLineItem(COLORS.green, "ML-KEM Accepted", false);
       addLineItem(COLORS.yellow, "HelloRetryRequest (HRR)", true);

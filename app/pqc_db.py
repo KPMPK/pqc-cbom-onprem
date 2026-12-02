@@ -171,6 +171,19 @@ def list_user_cboms(user_id: int, limit: int = 5000, offset: int = 0):
         if blob:
             try:
                 rep = json.loads(zlib.decompress(bytes(blob)).decode("utf-8"))
+                kex_q_level = None
+                enc_q_level = None
+                cbom_obj = rep.get("cbom") if isinstance(rep, dict) else None
+                if isinstance(cbom_obj, dict) and isinstance(cbom_obj.get("components"), list):
+                    for comp in cbom_obj["components"]:
+                        cname = str(comp.get("name") or "")
+                        alg_p = (comp.get("cryptoProperties") or {}).get("algorithmProperties") or {}
+                        q_val = alg_p.get("nistQuantumSecurityLevel")
+                        if isinstance(q_val, int):
+                            if cname.startswith("Key Exchange:") and kex_q_level is None:
+                                kex_q_level = q_val
+                            elif cname.startswith("Encryption:") and enc_q_level is None:
+                                enc_q_level = q_val
                 item["summary"] = {
                     "hostname": rep.get("hostname") or row["hostname"],
                     "port": rep.get("port") or 443,
@@ -180,6 +193,8 @@ def list_user_cboms(user_id: int, limit: int = 5000, offset: int = 0):
                     "has_deprecated_tls": rep.get("has_deprecated_tls"),
                     "cipher": rep.get("cipher"),
                     "pqc": rep.get("pqc"),
+                    "nist_quantum_level": kex_q_level,
+                    "enc_quantum_level": enc_q_level,
                     "timestamp": rep.get("timestamp"),
                 }
             except Exception:
@@ -269,6 +284,19 @@ def list_all_cboms(limit: int = 5000):
         if blob:
             try:
                 rep = json.loads(zlib.decompress(bytes(blob)).decode("utf-8"))
+                kex_q_level = None
+                enc_q_level = None
+                cbom_obj = rep.get("cbom") if isinstance(rep, dict) else None
+                if isinstance(cbom_obj, dict) and isinstance(cbom_obj.get("components"), list):
+                    for comp in cbom_obj["components"]:
+                        cname = str(comp.get("name") or "")
+                        alg_p = (comp.get("cryptoProperties") or {}).get("algorithmProperties") or {}
+                        q_val = alg_p.get("nistQuantumSecurityLevel")
+                        if isinstance(q_val, int):
+                            if cname.startswith("Key Exchange:") and kex_q_level is None:
+                                kex_q_level = q_val
+                            elif cname.startswith("Encryption:") and enc_q_level is None:
+                                enc_q_level = q_val
                 item["summary"] = {
                     "hostname": rep.get("hostname") or row["hostname"],
                     "port": rep.get("port") or 443,
@@ -278,6 +306,8 @@ def list_all_cboms(limit: int = 5000):
                     "has_deprecated_tls": rep.get("has_deprecated_tls"),
                     "cipher": rep.get("cipher"),
                     "pqc": rep.get("pqc"),
+                    "nist_quantum_level": kex_q_level,
+                    "enc_quantum_level": enc_q_level,
                     "timestamp": rep.get("timestamp"),
                 }
             except Exception:

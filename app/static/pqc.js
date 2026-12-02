@@ -397,6 +397,78 @@ function updateSidebarCounts() {
   setTxt("count-filter-none", classicalCount);
 }
 
+function getEndpointNistQuantumInfo(rep, fullReport) {
+  if (!rep && !fullReport) return null;
+  let kexLevel = (rep && typeof rep.nist_quantum_level === "number") ? rep.nist_quantum_level : null;
+  let encLevel = (rep && typeof rep.enc_quantum_level === "number") ? rep.enc_quantum_level : null;
+
+  const cbomObj = (fullReport && fullReport.cbom) || (rep && rep.cbom) || null;
+  if (cbomObj && Array.isArray(cbomObj.components)) {
+    for (const comp of cbomObj.components) {
+      const cname = String(comp?.name || "");
+      const qv = comp?.cryptoProperties?.algorithmProperties?.nistQuantumSecurityLevel;
+      if (typeof qv === "number") {
+        if (cname.startsWith("Key Exchange:") && kexLevel === null) kexLevel = qv;
+        else if (cname.startsWith("Encryption:") && encLevel === null) encLevel = qv;
+      }
+    }
+  }
+
+  if (kexLevel === null) {
+    const isPqc = Boolean(rep?.pqc && rep.pqc.pqc_supported);
+    if (!isPqc) {
+      kexLevel = 0;
+    } else {
+      const grp = String(rep?.pqc?.group_name || "").toLowerCase();
+      if (grp.includes("1024")) kexLevel = 5;
+      else if (grp.includes("512")) kexLevel = 1;
+      else kexLevel = 3;
+    }
+  }
+
+  if (encLevel === null) {
+    const cip = String(rep?.cipher || "").toUpperCase();
+    if (cip.includes("3DES") || cip.includes("DES-CBC3")) encLevel = 0;
+    else if (cip.includes("256") || cip.includes("CHACHA20")) encLevel = 5;
+    else if (cip.includes("192")) encLevel = 3;
+    else if (cip.includes("128") || cip) encLevel = 1;
+  }
+
+  const labelMap = {
+    0: "Quantum-Vulnerable",
+    1: "ML-KEM-512 (Cat 1)",
+    2: "NIST Cat 2",
+    3: "ML-KEM-768 (Cat 3)",
+    4: "NIST Cat 4",
+    5: "ML-KEM-1024 (Cat 5)",
+    6: "NIST Cat 6"
+  };
+  const cls = kexLevel >= 5 ? "lvl-5" : (kexLevel >= 3 ? "lvl-3" : (kexLevel >= 1 ? "lvl-1" : "lvl-0"));
+  const meaning = labelMap[kexLevel] || `NIST Level ${kexLevel}`;
+  const tooltip = `CycloneDX v1.6 nistQuantumSecurityLevel — Key Exchange: Level ${kexLevel} (${meaning})${encLevel !== null ? ` · Encryption: Level ${encLevel}` : ""} · Cert Signature: Level 0 (classical X.509)`;
+
+  return {
+    level: kexLevel,
+    encLevel,
+    cls,
+    meaning,
+    tooltip
+  };
+}
+
+function renderNistLevelCellHtml(qInfo) {
+  if (!qInfo) return `<span class="mono-chip">—</span>`;
+  const subText = qInfo.level > 0
+    ? `KEX L${qInfo.level}${qInfo.encLevel !== null ? ` · Enc L${qInfo.encLevel}` : ""}`
+    : `Vulnerable${qInfo.encLevel !== null ? ` · Enc L${qInfo.encLevel}` : ""}`;
+  return `
+    <div class="nist-level-cell" title="${escapePqcHtml(qInfo.tooltip)}">
+      <span class="nist-level-pill ${qInfo.cls}">Level ${qInfo.level}</span>
+      <span class="nist-level-sub">${escapePqcHtml(subText)}</span>
+    </div>
+  `;
+}
+
 function itemMatchesFilter(item) {
   const rep = getItemSummary(item);
   const policyInfo = formatPqcPolicyInfo(rep ? rep.pqc : null);
@@ -416,13 +488,16 @@ function itemMatchesFilter(item) {
     const cipher = (rep?.cipher || "").toLowerCase();
     const group = (rep?.pqc?.group_name || "").toLowerCase();
     const pol = (policyInfo.label || "").toLowerCase();
+    const qInfo = getEndpointNistQuantumInfo(rep, cbomReportCache.get(Number(item.id)));
+    const qSearch = qInfo ? `nist level ${qInfo.level} l${qInfo.level} ${qInfo.meaning}`.toLowerCase() : "";
     if (
       !host.includes(q) &&
       !rootDom.includes(q) &&
       !tls.includes(q) &&
       !cipher.includes(q) &&
       !group.includes(q) &&
-      !pol.includes(q)
+      !pol.includes(q) &&
+      !qSearch.includes(q)
     ) {
       return false;
     }
@@ -492,14 +567,18 @@ function buildSubdomainRow(item, groupTr, groupCb, groupItems) {
   tdPort.innerHTML = `<span class="mono-chip">${escapePqcHtml(String(epPort))}</span>`;
   tr.appendChild(tdPort);
 
-  // 4. TLS Version & 5. PQC Status columns
+  // 4. TLS Version, 5. NIST Quantum Level & 6. PQC Status columns
   const tdTls = document.createElement("td");
+  const tdNist = document.createElement("td");
   const tdPqc = document.createElement("td");
 
   if (item.outcome === "success" && item.has_report) {
     if (rep) {
       const tlsVersionsList = getSupportedTlsVersions(rep);
       tdTls.innerHTML = renderTlsVersionChipsHtml(tlsVersionsList);
+
+      const qInfo = getEndpointNistQuantumInfo(rep, cbomReportCache.get(Number(item.id)));
+      tdNist.innerHTML = renderNistLevelCellHtml(qInfo);
 
       const policyInfo = formatPqcPolicyInfo(rep.pqc);
       const isPqc = Boolean(rep.pqc && rep.pqc.pqc_supported);
@@ -531,20 +610,25 @@ function buildSubdomainRow(item, groupTr, groupCb, groupItems) {
       `;
     } else {
       tdTls.innerHTML = `<span class="mono-chip">...</span>`;
+      tdNist.innerHTML = `<span class="mono-chip">...</span>`;
       tdPqc.innerHTML = `<span style="color:var(--text-tertiary);">Loading...</span>`;
     }
   } else if (item.outcome === "running") {
     tdTls.innerHTML = `<span class="mono-chip">Scanning...</span>`;
+    tdNist.innerHTML = `<span class="mono-chip">—</span>`;
     tdPqc.innerHTML = `<span class="policy-pill preferred"><span class="queue-dot-spin"></span> Scanning now...</span>`;
   } else if (item.outcome === "queued") {
     tdTls.innerHTML = `<span class="mono-chip">Queued</span>`;
+    tdNist.innerHTML = `<span class="mono-chip">—</span>`;
     tdPqc.innerHTML = `<span class="policy-pill client">Waiting in Queue</span>`;
   } else {
     tdTls.innerHTML = `<span class="mono-chip">Failed</span>`;
+    tdNist.innerHTML = `<span class="mono-chip">—</span>`;
     tdPqc.innerHTML = `<span class="policy-pill classical">Failed</span>`;
   }
 
   tr.appendChild(tdTls);
+  tr.appendChild(tdNist);
   tr.appendChild(tdPqc);
 
   // 6. Actions column
@@ -679,7 +763,7 @@ function renderFilteredInventoryTable() {
 
   if (domainGroups.length === 0) {
     const emptyTr = document.createElement("tr");
-    emptyTr.innerHTML = `<td colspan="6" style="text-align:center; padding:32px 18px; color:var(--text-tertiary);">No matching domains or endpoints in Asset Inventory.</td>`;
+    emptyTr.innerHTML = `<td colspan="7" style="text-align:center; padding:32px 18px; color:var(--text-tertiary);">No matching domains or endpoints in Asset Inventory.</td>`;
     tbody.appendChild(emptyTr);
     updateDeleteSelectedState();
     return;
@@ -698,6 +782,7 @@ function renderFilteredInventoryTable() {
     let loadingCount = 0;
     const pqcGroupsSet = new Set();
     const tlsSet = new Set();
+    const nistLevels = [];
 
     group.items.forEach(item => {
       if (item.outcome === "running" || item.outcome === "queued") {
@@ -715,6 +800,8 @@ function renderFilteredInventoryTable() {
       }
       const itemVers = getSupportedTlsVersions(rep);
       itemVers.forEach(tv => tlsSet.add(tv));
+      const qInfo = getEndpointNistQuantumInfo(rep, cbomReportCache.get(Number(item.id)));
+      if (qInfo) nistLevels.push(qInfo.level);
       const policyInfo = formatPqcPolicyInfo(rep.pqc);
       if (rep.pqc && rep.pqc.pqc_supported) {
         pqcReadyCount++;
@@ -838,7 +925,37 @@ function renderFilteredInventoryTable() {
     `;
     groupTr.appendChild(tdPqcReady);
 
-    // 5. Server PQC Policy column
+    // 5. NIST Quantum Security Level column
+    const tdGroupNist = document.createElement("td");
+    if (nistLevels.length > 0) {
+      const minLvl = Math.min(...nistLevels);
+      const maxLvl = Math.max(...nistLevels);
+      const safeCount = nistLevels.filter(l => l >= 1).length;
+      if (minLvl === maxLvl) {
+        const cls = maxLvl >= 5 ? "lvl-5" : (maxLvl >= 3 ? "lvl-3" : (maxLvl >= 1 ? "lvl-1" : "lvl-0"));
+        const subLbl = maxLvl >= 5 ? "ML-KEM-1024 · Cat 5" : (maxLvl >= 3 ? "ML-KEM-768 · Cat 3" : (maxLvl >= 1 ? "ML-KEM-512 · Cat 1" : "Quantum-Vulnerable"));
+        tdGroupNist.innerHTML = `
+          <div class="nist-level-cell" title="CycloneDX v1.6 nistQuantumSecurityLevel across ${nistLevels.length} assessed endpoint(s)">
+            <span class="nist-level-pill ${cls}">Level ${maxLvl}</span>
+            <span class="nist-level-sub">${escapePqcHtml(subLbl)}</span>
+          </div>
+        `;
+      } else {
+        tdGroupNist.innerHTML = `
+          <div class="nist-level-cell" title="Mixed nistQuantumSecurityLevel across endpoints (min Level ${minLvl}, max Level ${maxLvl})">
+            <span class="nist-level-pill lvl-mixed">Level ${minLvl}–${maxLvl}</span>
+            <span class="nist-level-sub">${safeCount}/${nistLevels.length} at Level 1+</span>
+          </div>
+        `;
+      }
+    } else if (queuedOrRunningCount > 0 || loadingCount > 0) {
+      tdGroupNist.innerHTML = `<span class="mono-chip">...</span>`;
+    } else {
+      tdGroupNist.innerHTML = `<span class="mono-chip">—</span>`;
+    }
+    groupTr.appendChild(tdGroupNist);
+
+    // 6. Server PQC Policy column
     const tdPolicy = document.createElement("td");
     const pillsHtml = [];
     if (enforcedCount > 0) {
@@ -932,7 +1049,7 @@ function renderFilteredInventoryTable() {
       detailTr = document.createElement("tr");
       detailTr.className = "domain-detail-row";
       const detailTd = document.createElement("td");
-      detailTd.colSpan = 6;
+      detailTd.colSpan = 7;
       detailTd.className = "domain-detail-cell";
 
       const container = document.createElement("div");
@@ -957,6 +1074,7 @@ function renderFilteredInventoryTable() {
             <th>Subdomain / Endpoint</th>
             <th>Port</th>
             <th>TLS Version</th>
+            <th title="CycloneDX v1.6 nistQuantumSecurityLevel (0 = Quantum-Vulnerable, 1 = ML-KEM-512, 3 = ML-KEM-768, 5 = ML-KEM-1024)">NIST Quantum Level</th>
             <th>PQC Status</th>
             <th style="text-align: right;">Actions</th>
           </tr>
@@ -1057,7 +1175,7 @@ async function toggleJsonView(id, hostname, parentTr) {
   const tr = document.createElement("tr");
   tr.className = "json-view-row";
   const td = document.createElement("td");
-  td.colSpan = 6;
+  td.colSpan = 7;
 
   td.innerHTML = `
     <div class="cbom-inspector">
@@ -1445,6 +1563,7 @@ async function generateAndPrintPqcPdfReport({ domainLabel, scopeSubtitle, items,
     const tlsCounts = new Map();
     const kexCounts = new Map();
     const cipherCounts = new Map();
+    const nistCounts = new Map();
     const sigAlgSet = new Set();
 
     const sortedItems = [...items].sort((a, b) =>
@@ -1476,6 +1595,9 @@ async function generateAndPrintPqcPdfReport({ domainLabel, scopeSubtitle, items,
         cipherCounts.set(cipher, (cipherCounts.get(cipher) || 0) + 1);
 
         const fullRep = cbomReportCache.get(Number(item.id));
+        const qInfo = getEndpointNistQuantumInfo(rep, fullRep);
+        const nistLabel = qInfo ? `Level ${qInfo.level}` : "Level 0";
+        nistCounts.set(nistLabel, (nistCounts.get(nistLabel) || 0) + 1);
         if (fullRep && fullRep.cbom && Array.isArray(fullRep.cbom.components)) {
           fullRep.cbom.components.forEach(comp => {
             if (comp.name && comp.name.startsWith("Certificate Signature:")) {
@@ -1502,6 +1624,7 @@ async function generateAndPrintPqcPdfReport({ domainLabel, scopeSubtitle, items,
           hasDeprecated,
           cipher,
           groupName,
+          qInfo,
           isPqc,
           policyCode: policyInfo.code,
           pdfPolicy: formatPdfPolicyLabel(policyInfo.code),
@@ -1521,6 +1644,7 @@ async function generateAndPrintPqcPdfReport({ domainLabel, scopeSubtitle, items,
           hasDeprecated: false,
           cipher: "—",
           groupName: "—",
+          qInfo: null,
           isPqc: false,
           policyCode: "failed",
           pdfPolicy: {
@@ -1595,6 +1719,9 @@ async function generateAndPrintPqcPdfReport({ domainLabel, scopeSubtitle, items,
         </td>
         <td>
           <span class="pdf-mono-pill ${r.isPqc ? "pqc" : "classic"}">${escapePqcHtml(r.groupName)}</span>
+        </td>
+        <td style="text-align:center;">
+          ${r.qInfo ? `<span class="pdf-nist-pill ${r.qInfo.cls}">Level ${r.qInfo.level}</span><div style="font-size:7pt; color:#64748b; margin-top:2px;">${r.qInfo.encLevel !== null ? `Enc L${r.qInfo.encLevel}` : ""}</div>` : `<span style="color:#94a3b8;">—</span>`}
         </td>
         <td>
           <span class="pdf-policy-badge ${r.pdfPolicy.cls}">${escapePqcHtml(r.pdfPolicy.short)}</span>
@@ -1721,6 +1848,10 @@ async function generateAndPrintPqcPdfReport({ domainLabel, scopeSubtitle, items,
                   <strong>${formatMapSummary(kexCounts)}</strong>
                 </div>
                 <div class="pdf-kv-row">
+                  <span>NIST Quantum Security Levels (KEX):</span>
+                  <strong>${formatMapSummary(nistCounts)}</strong>
+                </div>
+                <div class="pdf-kv-row">
                   <span>Negotiated Cipher Suites:</span>
                   <strong>${formatMapSummary(cipherCounts)}</strong>
                 </div>
@@ -1743,11 +1874,12 @@ async function generateAndPrintPqcPdfReport({ domainLabel, scopeSubtitle, items,
           <table class="pdf-inventory-table">
             <thead>
               <tr>
-                <th style="width:32px; text-align:center;">#</th>
-                <th style="width:24%;">Subdomain / Endpoint</th>
-                <th style="width:20%;">TLS &amp; Cipher Suite</th>
-                <th style="width:14%;">Key Exchange</th>
-                <th style="width:16%;">Server PQC Policy</th>
+                <th style="width:28px; text-align:center;">#</th>
+                <th style="width:22%;">Subdomain / Endpoint</th>
+                <th style="width:19%;">TLS &amp; Cipher Suite</th>
+                <th style="width:13%;">Key Exchange</th>
+                <th style="width:9%; text-align:center;">NIST Level</th>
+                <th style="width:15%;">Server PQC Policy</th>
                 <th>Technical Assessment Details</th>
               </tr>
             </thead>
