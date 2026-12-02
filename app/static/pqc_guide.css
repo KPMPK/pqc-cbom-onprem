@@ -258,6 +258,7 @@ body.fs-presenting .fs-shell {
 .fs-narrative-card[data-accent="orange"] { border-left-color: #EA580C; }
 .fs-narrative-card[data-accent="amber"]  { border-left-color: #D97706; }
 .fs-narrative-card[data-accent="purple"] { border-left-color: #7C3AED; }
+.fs-narrative-card[data-accent="teal"]   { border-left-color: #0D9488; }
 
 .fs-narrative-head {
   display: flex;
@@ -287,6 +288,7 @@ body.fs-presenting .fs-shell {
 .fs-narrative-card[data-accent="orange"] .fs-narrative-kicker { background: #EA580C; }
 .fs-narrative-card[data-accent="amber"] .fs-narrative-kicker  { background: #D97706; }
 .fs-narrative-card[data-accent="purple"] .fs-narrative-kicker { background: #7C3AED; }
+.fs-narrative-card[data-accent="teal"] .fs-narrative-kicker   { background: #0D9488; }
 
 .fs-narrative-title {
   margin: 0;
@@ -707,12 +709,19 @@ body.fs-presenting .fs-shell {
   color: #15803D;
 }
 
+.fs-sim-btn.active[data-tone="teal"] {
+  background: rgba(13, 148, 136, 0.14);
+  border-color: #0D9488;
+  color: #0F766E;
+}
+
 :root:not([data-theme="light"]) .fs-sim-btn.active[data-tone="red"]    { color: #FF6B81; }
 :root:not([data-theme="light"]) .fs-sim-btn.active[data-tone="yellow"] { color: #FDE047; }
 :root:not([data-theme="light"]) .fs-sim-btn.active[data-tone="amber"],
 :root:not([data-theme="light"]) .fs-sim-btn.active[data-tone="orange"] { color: #FB923C; }
 :root:not([data-theme="light"]) .fs-sim-btn.active[data-tone="blue"]   { color: #60A5FA; }
 :root:not([data-theme="light"]) .fs-sim-btn.active[data-tone="green"]  { color: #4ADE80; }
+:root:not([data-theme="light"]) .fs-sim-btn.active[data-tone="teal"]   { color: #2DD4BF; }
 
 /* ==========================================================================
    SVG Diagram Surface & Elements
