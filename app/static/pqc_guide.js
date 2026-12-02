@@ -3,7 +3,7 @@
    3 Scenarios:
      1. workflow  — End-to-End PQC & CBOM Workflow (5-step walkthrough)
      2. probing   — 3-Level PQC Policy Probing (live target simulator)
-     3. discovery — FQDN Discovery Engine (Built-in Fast Recon vs F5 Recon BYOK)
+     3. discovery — XC Recon Discovery (XC Recon BYOK vs Built-in Fast Recon Soon)
    ========================================================================== */
 (function () {
   "use strict";
@@ -45,16 +45,16 @@
       id: "probe",
       shortLabel: "2. Parallel PQC Probe",
       kicker: "STEP 2 OF 5 · ACTIVE HANDSHAKE",
-      title: "Real ML-KEM Handshakes via OpenSSL 3.5.7",
+      title: "ML-KEM Hybrid & TLS 1.0–1.3 Probing",
       accent: "green",
       nodes: ["wf-queue", "wf-engine", "wf-target"],
       flows: ["wf-f3", "wf-f4"],
       paragraphs: [
-        "Submitted targets enter a concurrent background queue powered by <code>ThreadPoolExecutor (6 workers)</code> so hundreds of endpoints and custom ports complete rapidly without blocking the UI.",
-        "Unlike passive banner scanners, the engine runs <strong>OpenSSL 3.5.7 + liboqs / oqsprovider</strong> to transmit genuine Post-Quantum hybrid key shares (<code>X25519MLKEM768</code>, <code>SecP256r1MLKEM768</code>, <code>SecP384r1MLKEM1024</code>) to each target."
+        "Submitted targets enter a concurrent background queue powered by <strong>6 parallel workers</strong> so hundreds of endpoints and custom ports complete rapidly without blocking the workspace.",
+        "Powered by <strong>OpenSSL 3.5.7 + liboqs / oqsprovider</strong>, the engine transmits genuine Post-Quantum hybrid key shares (<code>X25519MLKEM768</code>, <code>SecP256r1MLKEM768</code>, <code>SecP384r1MLKEM1024</code>), detects exact classical groups (<code>X25519</code>, <code>P-256</code>, <code>P-384</code>), and probes <strong>TLS 1.0, 1.1, 1.2, and 1.3</strong> in parallel to flag deprecated protocols."
       ],
       calloutLabel: "ACTIVE VERIFICATION",
-      callout: "Performs authentic TLS 1.3 hybrid key-share negotiations rather than guessing from cipher lists."
+      callout: "Performs active TLS 1.0–1.3 and ML-KEM handshakes plus full X.509 certificate and subject public-key inspection."
     },
     {
       id: "policy",
@@ -75,31 +75,31 @@
       id: "inventory",
       shortLabel: "4. Asset Inventory",
       kicker: "STEP 4 OF 5 · CRYPTOGRAPHIC INVENTORY",
-      title: "Root-Domain Grouping & Inventory Filter",
+      title: "Root-Domain Grouping, TLS Chips & Filters",
       accent: "blue",
       nodes: ["wf-engine", "wf-inventory"],
       flows: ["wf-f7"],
       paragraphs: [
-        "Every completed assessment is persisted in the isolated PQC SQLite database (<code>pqc.db</code>) and automatically grouped by <strong>Root Domain</strong> inside <code>Asset Inventory</code> (keeping custom ports separate per endpoint).",
+        "Every completed assessment is persisted in the isolated local database and grouped by <strong>Root Domain</strong> inside <code>Asset Inventory</code> — tracking each custom port separately with live <strong>TLS 1.0–1.3 version chips</strong> (flagging deprecated TLS 1.0/1.1 in red).",
         "Use the hierarchical <strong>Inventory Filter</strong> in the left sidebar to inspect <code>Show All</code>, all <code>PQC</code> endpoints, or drill into <code>PQC only</code>, <code>PQC first (legacy fallback)</code>, <code>Client-driven PQC</code>, and <code>Classical Only</code>."
       ],
       calloutLabel: "ENTERPRISE VISIBILITY",
-      callout: "One click toggles subdomain drill-downs and live hierarchical filters across thousands of assessed endpoints."
+      callout: "One click toggles subdomain drill-downs, deprecated TLS alerts, and hierarchical policy filters across thousands of endpoints."
     },
     {
       id: "deliverables",
       shortLabel: "5. CBOM 1.6 & Report",
       kicker: "STEP 5 OF 5 · AUDIT-READY OUTPUT",
-      title: "CycloneDX 1.6 CBOM & Download Report",
+      title: "Level-2 CycloneDX 1.6 CBOM & Report",
       accent: "purple",
       nodes: ["wf-inventory", "wf-cbom", "wf-pdf"],
       flows: ["wf-f8", "wf-f9"],
       paragraphs: [
-        "Export machine-readable <strong>CycloneDX v1.6 CBOM JSON</strong> (single or bulk bundles via <code>/api/pqc/cbom/bulk-reports</code>) validated 100% against <code>bom-1.6.schema.json</code> with complete <code>primitive</code> and <code>cryptoFunctions</code> metadata.",
-        "Click <strong>Download Report</strong> to generate presentation-ready English A4 Assessment Reports for a full root domain, an individual endpoint, or any custom multi-domain selection."
+        "Export schema-validated <strong>CycloneDX v1.6 CBOM JSON</strong> (single or bulk bundles) covering all <strong>4 official cryptographic asset types</strong>: <code>protocol</code> (TLS 1.0–1.3 + <code>cipherSuites</code>), <code>algorithm</code> (with official <strong>OIDs</strong>), X.509 <code>certificate</code> (subject, issuer, validity), and <code>related-crypto-material</code> (subject public key &amp; size).",
+        "Click <strong>Download Report</strong> to generate presentation-ready English A4 Assessment Reports featuring PQC policy readiness, deprecated TLS 1.0/1.1 exposure, and remediation guidance for a full domain, single endpoint, or custom selection."
       ],
       calloutLabel: "ECOSYSTEM INTEROPERABILITY",
-      callout: "Validated CycloneDX 1.6 output imports cleanly into OWASP CycloneDX Sunshine, CBOMkit, and GRC pipelines."
+      callout: "Zero-warning CycloneDX 1.6 compliance — ready for sbomify, OWASP CycloneDX Sunshine, CBOMkit, and GRC pipelines."
     }
   ];
 
@@ -121,7 +121,7 @@
       outLabel: "Classical Only",
       paragraphs: [
         "<strong>Probe 1 (PQC-Only Offer)</strong> sends a TLS 1.3 ClientHello offering only Post-Quantum hybrid groups such as <code>X25519MLKEM768</code>.",
-        "Because the server has no ML-KEM support configured, it immediately rejects the handshake. The engine short-circuits Probes 2 and 3 and marks the endpoint as <strong>Classical Only</strong>."
+        "Because the server has no ML-KEM support configured, it rejects the PQC handshake. The engine then captures the actual negotiated classical group (e.g., <code>X25519</code> or <code>P-256</code> with its official OID) alongside TLS 1.0–1.3 checks and classifies the endpoint as <strong>Classical Only</strong>."
       ],
       calloutLabel: "SECURITY POSTURE",
       callout: "Exposed to Harvest-Now, Decrypt-Later (HNDL) attacks. Prioritize TLS stack or ADC upgrade to enable ML-KEM."
@@ -207,11 +207,11 @@
       nodes: ["d3-input"],
       flows: ["d3-f-in-hh"],
       paragraphs: [
-        "Switch to the <strong>XC Recon</strong> tab inside <code>Generate CBOM</code>, enter an authorized root domain (for example, <code>example.go.th</code>), and confirm authorization before launching discovery.",
+        "Switch to the <strong>XC Recon</strong> tab inside <code>Generate CBOM</code>, enter an authorized root domain (for example, <code>example.go.th</code>), and optionally set custom <strong>Target Port(s)</strong> (default <code>443</code>, or multiple ports such as <code>443, 8443</code>).",
         "<strong>XC Recon (BYOK)</strong> is active today for external deep enumeration, while <strong>Built-in Fast Recon</strong> is planned as an upcoming zero-key option (<em>Soon</em>)."
       ],
       calloutLabel: "UNIFIED WORKFLOW",
-      callout: "Direct FQDN/IP scanning and XC Recon subdomain discovery live together under a single Generate CBOM tab."
+      callout: "Direct FQDN/IP scanning and XC Recon subdomain discovery with custom ports live together inside Generate CBOM."
     },
     {
       id: "heyhack",
@@ -224,7 +224,7 @@
       flows: ["d3-f-in-hh", "d3-f-hh1", "d3-f-hh-sel"],
       paragraphs: [
         "Analysts configure their personal <strong>XC Recon API Key</strong> in the BYOK panel. No shared default key is ever exposed to new accounts.",
-        "Each key is encrypted at rest with <strong>AES-128-CBC + HMAC-SHA256</strong> (<code>recon_crypto.py</code>) with a 30-day expiry, unlocking external EASM deep enumeration and instant import of prior scans."
+        "Each key is encrypted at rest with <strong>AES-128-CBC + HMAC-SHA256</strong> with a 30-day automatic expiry, unlocking external EASM deep enumeration, instant import of prior scans, and scoped cleanup (local-only or remote deletion)."
       ],
       calloutLabel: "STRICT KEY ISOLATION",
       callout: "Every BYOK key is bound strictly to the authenticated user account and can be tested or revoked anytime."
@@ -250,16 +250,16 @@
       shortLabel: "4. Batch CBOM Handoff",
       mode: "heyhack",
       kicker: "STEP 4 OF 4 · SCALE EXECUTION",
-      title: "Persistent Selection → 5,000-Host Batch Scan",
+      title: "Select & Batch-Assess Discovered Endpoints",
       accent: "amber",
       nodes: ["d3-select", "d3-batch"],
       flows: ["d3-f-hh-sel", "d3-f-sel-batch"],
       paragraphs: [
-        "Discovered hostnames appear in live job tables that poll every 10 seconds. Checked selections are preserved across polls in <code>selectedUrisByJob</code> so large selections never reset.",
-        "With one click, analysts queue up to <strong>5,000 discovered endpoints</strong> into the 6-worker parallel CBOM assessment engine and track progress live inside <code>Asset Inventory</code>."
+        "Discovered subdomains and custom TLS ports from <strong>XC Recon</strong> appear directly in your discovery job table, ready for individual or bulk selection without losing your picks during live status updates.",
+        "With one click, send selected endpoints straight into the <strong>parallel PQC &amp; CBOM assessment queue</strong> (6 concurrent workers, supporting up to <strong>5,000 targets</strong> per batch) and track live progress inside <code>Asset Inventory</code>."
       ],
       calloutLabel: "BUILT FOR LARGE ESTATES",
-      callout: "Proven on real enterprise domains with 140–200+ active HTTPS subdomains in a single batch workflow."
+      callout: "Proven on real enterprise domains with hundreds of active subdomains and custom TLS ports in a single workflow."
     }
   ];
 
@@ -620,8 +620,8 @@
     const directCard = drawNodeCard(layerNodes, {
       id: "wf-direct", x: 28, y: 62, w: 188, h: 148,
       title: "Direct FQDN / IP",
-      lines: ["Enter domain or IP (:443)"],
-      badge: directIsIp ? "IP · -noservername" : "FQDN · SNI :443",
+      lines: ["Domain or IP + custom ports"],
+      badge: directIsIp ? "IP · -noservername" : "FQDN · Custom Port(s)",
       badgeColor: directIsIp ? COLORS.teal : COLORS.amber,
       accentStroke: COLORS.amber,
       highlighted: activeStep && isNodeOn("wf-direct"),
@@ -644,7 +644,7 @@
       id: "wf-recon", x: 28, y: 238, w: 188, h: 152,
       title: "XC Recon",
       lines: ["Per-User BYOK Discovery"],
-      badge: "Auto-Discover :443",
+      badge: "Custom Ports · BYOK",
       badgeColor: COLORS.teal,
       accentStroke: COLORS.teal,
       highlighted: activeStep && isNodeOn("wf-recon"),
@@ -660,7 +660,7 @@
     drawNodeCard(layerNodes, {
       id: "wf-queue", x: 272, y: 66, w: 218, h: 86,
       title: "Parallel Scan Queue",
-      lines: ["ThreadPoolExecutor · 6 workers", "Batch up to 5,000 endpoints"],
+      lines: ["6 concurrent TLS workers", "Batch up to 5,000 endpoints"],
       badge: "Async Background Queue",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
@@ -672,8 +672,8 @@
     drawNodeCard(layerNodes, {
       id: "wf-engine", x: 272, y: 184, w: 218, h: 106,
       title: "OpenSSL 3.5.7 + oqsprovider",
-      lines: ["Real ML-KEM hybrid key shares", "3-level TLS 1.3 policy probes", "Cert chain & cipher inspection"],
-      badge: "X25519MLKEM768 · HRR",
+      lines: ["ML-KEM hybrid key shares", "TLS 1.0–1.3 + 3-level policy", "Cert, pubkey & cipher audit"],
+      badge: "ML-KEM · TLS 1.0–1.3",
       badgeColor: COLORS.green,
       accentStroke: COLORS.green,
       highlighted: activeStep && isNodeOn("wf-engine"),
@@ -683,8 +683,8 @@
 
     drawNodeCard(layerNodes, {
       id: "wf-inventory", x: 272, y: 326, w: 218, h: 98,
-      title: "Asset Inventory (SQLite)",
-      lines: ["Grouped by Root Domain", "Subdomain drill-down & filters", "Isolated store: pqc.db"],
+      title: "Asset Inventory",
+      lines: ["Grouped by Root Domain", "Per-port TLS 1.0–1.3 chips", "Hierarchical policy filter"],
       badge: "Multi-Domain View",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
@@ -695,13 +695,13 @@
 
     const targetCard = drawNodeCard(layerNodes, {
       id: "wf-target", x: 548, y: 74, w: 160, h: 128,
-      title: "HTTPS Servers",
+      title: "TLS Endpoints",
       lines: [
         activeTargetDisplay,
-        state.mockSource === "recon" ? "Discovered :443 hosts" : (directIsIp ? "IP · -noservername" : "FQDN · SNI :443"),
+        state.mockSource === "recon" ? "Discovered TLS hosts" : (directIsIp ? "IP · -noservername" : "FQDN · SNI / Port"),
         "Public Web / BIG-IP VIP"
       ],
-      badge: "Active TLS :443",
+      badge: "Active TLS Ports",
       badgeColor: COLORS.slate,
       accentStroke: COLORS.slate,
       highlighted: activeStep && isNodeOn("wf-target"),
@@ -732,14 +732,14 @@
         const display = cleanHostDisplay(val, "www.example.go.th");
         if (directHintEl) directHintEl.textContent = isIp ? "RFC 6066 IP literal probe" : "Single or batch (max 5,000)";
         if (directBadgeText) {
-          directBadgeText.textContent = isIp ? "IP · -noservername" : "FQDN · SNI :443";
+          directBadgeText.textContent = isIp ? "IP · -noservername" : "FQDN · Custom Port(s)";
           directBadgeText.setAttribute("fill", isIp ? COLORS.teal : COLORS.amber);
         }
         if (directBadgeBg) {
           directBadgeBg.setAttribute("fill", isIp ? COLORS.teal : COLORS.amber);
         }
         if (targetHostEl) targetHostEl.textContent = display;
-        if (targetModeEl) targetModeEl.textContent = isIp ? "IP · -noservername" : "FQDN · SNI :443";
+        if (targetModeEl) targetModeEl.textContent = isIp ? "IP · -noservername" : "FQDN · SNI / Port";
       },
       onSubmit: (val) => {
         state.mockTarget = String(val || "").trim() || "www.example.go.th";
@@ -763,7 +763,7 @@
         state.mockSource = "recon";
         const display = "*." + cleanHostDisplay(val, "example.go.th");
         if (targetHostEl) targetHostEl.textContent = display;
-        if (targetModeEl) targetModeEl.textContent = "Discovered :443 hosts";
+        if (targetModeEl) targetModeEl.textContent = "Discovered TLS hosts";
       },
       onSubmit: (val) => {
         state.mockRoot = String(val || "").trim() || "example.go.th";
@@ -813,8 +813,8 @@
     drawNodeCard(layerNodes, {
       id: "wf-cbom", x: 550, y: 310, w: 176, h: 118,
       title: "CycloneDX 1.6 CBOM",
-      lines: ["Schema-validated JSON", "bom-1.6.schema.json", "OWASP Sunshine &", "CBOMkit compatible"],
-      badge: "Single & Bulk JSON",
+      lines: ["4 asset types + OIDs", "Protocol · Alg · Cert · Key", "0-warning valid JSON", "sbomify & CBOMkit ready"],
+      badge: "Level-2 CBOM JSON",
       badgeColor: COLORS.green,
       accentStroke: COLORS.green,
       highlighted: activeStep && isNodeOn("wf-cbom"),
@@ -825,7 +825,7 @@
     drawNodeCard(layerNodes, {
       id: "wf-pdf", x: 742, y: 310, w: 176, h: 118,
       title: "Assessment Report",
-      lines: ["English A4 PDF report", "Root domain, endpoint", "or multi-select export", "Download Report button"],
+      lines: ["English A4 PDF report", "PQC & TLS 1.0/1.1 audit", "Domain, host or selection", "Executive & audit ready"],
       badge: "Download Report",
       badgeColor: COLORS.purple,
       accentStroke: COLORS.purple,
@@ -1095,7 +1095,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     SVG Renderer 3: FQDN Discovery Engine (Built-in vs F5 Recon BYOK)
+     SVG Renderer 3: XC Recon Discovery (XC Recon BYOK vs Built-in Soon)
      ------------------------------------------------------------------------ */
   function renderDiscoverySvg(svg) {
     svg.innerHTML = "";
@@ -1167,14 +1167,14 @@
       id: "d3-input", x: 24, y: 164, w: 152, h: 158,
       title: "Authorized Root",
       lines: ["Enter root domain:"],
-      badge: "Port 443 Scope",
+      badge: "Custom Port(s)",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
       highlighted: isNodeOn("d3-input"),
       dimmed: !isNodeOn("d3-input"),
       onClick: () => jumpDiscoveryStep(0)
     });
-    d3InputCard.appendChild(svgEl("text", { x: 36, y: 266, class: "fs-node-sub" }, "Mode: Built-in or BYOK"));
+    d3InputCard.appendChild(svgEl("text", { x: 36, y: 266, class: "fs-node-sub" }, "Ports: 443, 8443, etc."));
     d3InputCard.appendChild(svgEl("text", { x: 36, y: 280, class: "fs-node-sub" }, "Scoped authorization"));
     appendMockInput(d3InputCard, {
       x: 34, y: 214, w: 132, h: 28,
@@ -1203,7 +1203,7 @@
       accentStroke: COLORS.green,
       highlighted: isNodeOn("d3-s1"),
       dimmed: !isNodeOn("d3-s1"),
-      onClick: () => jumpDiscoveryStep(1)
+      onClick: () => jumpDiscoveryStep(2)
     });
 
     drawNodeCard(layerNodes, {
@@ -1215,7 +1215,7 @@
       accentStroke: COLORS.green,
       highlighted: isNodeOn("d3-s2"),
       dimmed: !isNodeOn("d3-s2"),
-      onClick: () => jumpDiscoveryStep(1)
+      onClick: () => jumpDiscoveryStep(2)
     });
 
     drawNodeCard(layerNodes, {
@@ -1227,7 +1227,7 @@
       accentStroke: COLORS.teal,
       highlighted: isNodeOn("d3-s3"),
       dimmed: !isNodeOn("d3-s3"),
-      onClick: () => jumpDiscoveryStep(1)
+      onClick: () => jumpDiscoveryStep(2)
     });
 
     drawNodeCard(layerNodes, {
@@ -1239,7 +1239,7 @@
       accentStroke: COLORS.teal,
       highlighted: isNodeOn("d3-s4"),
       dimmed: !isNodeOn("d3-s4"),
-      onClick: () => jumpDiscoveryStep(1)
+      onClick: () => jumpDiscoveryStep(2)
     });
 
     drawNodeCard(layerNodes, {
@@ -1251,26 +1251,26 @@
       accentStroke: COLORS.green,
       highlighted: isNodeOn("d3-nat-out"),
       dimmed: !isNodeOn("d3-nat-out"),
-      onClick: () => jumpDiscoveryStep(1)
+      onClick: () => jumpDiscoveryStep(2)
     });
 
-    // F5 Recon BYOK Pipeline
+    // XC Recon BYOK Pipeline
     drawNodeCard(layerNodes, {
       id: "d3-vault", x: 226, y: 314, w: 204, h: 116,
       title: "Per-User BYOK Vault",
       lines: ["AES-128-CBC + HMAC-SHA256", "30-day automatic key expiry", "Isolated per user account"],
-      badge: "recon_crypto.py",
+      badge: "Encrypted Vault",
       badgeColor: COLORS.purple,
       accentStroke: COLORS.purple,
       highlighted: isNodeOn("d3-vault"),
       dimmed: !isNodeOn("d3-vault"),
-      onClick: () => jumpDiscoveryStep(2)
+      onClick: () => jumpDiscoveryStep(1)
     });
 
     drawNodeCard(layerNodes, {
       id: "d3-hh-api", x: 462, y: 314, w: 218, h: 116,
       title: "XC Recon Cloud API",
-      lines: ["Deep EASM subdomain scan", "Import previous scan history", "Scoped delete on cleanup"],
+      lines: ["Deep EASM subdomain scan", "Import previous scan history", "Choose local or remote delete"],
       badge: "External EASM",
       badgeColor: COLORS.purple,
       accentStroke: COLORS.purple,
@@ -1282,8 +1282,8 @@
     // Right Handoff
     drawNodeCard(layerNodes, {
       id: "d3-select", x: 734, y: 136, w: 156, h: 102,
-      title: "Persistent Selection",
-      lines: ["Checkboxes kept across", "10-sec live job polls", "(selectedUrisByJob)"],
+      title: "Select Endpoints",
+      lines: ["Individual or Select All", "Per-port endpoint rows", "Live selection preserved"],
       badge: "Select All / Custom",
       badgeColor: COLORS.amber,
       accentStroke: COLORS.amber,
@@ -1295,7 +1295,7 @@
     drawNodeCard(layerNodes, {
       id: "d3-batch", x: 734, y: 260, w: 156, h: 102,
       title: "Batch CBOM Queue",
-      lines: ["Up to 5,000 FQDNs", "6 parallel TLS workers", "Streams to Inventory"],
+      lines: ["Up to 5,000 endpoints", "6 parallel TLS workers", "Streams to Inventory"],
       badge: "1-Click Assess",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
@@ -1450,7 +1450,7 @@
         const s = WORKFLOW_STEPS[state.wfStep];
         return {
           headline: "Harvest now, decrypt later. Which endpoints are ready?",
-          subtitle: "Discover public TLS assets, probe real ML-KEM handshakes, classify server policy, and export audit-ready CycloneDX 1.6 CBOMs.",
+          subtitle: "Discover TLS assets across any port, probe ML-KEM & TLS 1.0–1.3, classify server policy, and export Level-2 CycloneDX 1.6 CBOMs.",
           kicker: s.kicker,
           title: s.title,
           accent: s.accent,
@@ -1464,13 +1464,13 @@
       }
       return {
         headline: "Harvest now, decrypt later. Which endpoints are ready?",
-        subtitle: "Discover public TLS assets, probe real ML-KEM handshakes, classify server policy, and export audit-ready CycloneDX 1.6 CBOMs.",
+        subtitle: "Discover TLS assets across any port, probe ML-KEM & TLS 1.0–1.3, classify server policy, and export Level-2 CycloneDX 1.6 CBOMs.",
         kicker: "END-TO-END PLATFORM",
         title: "PQC Readiness & CBOM Generator",
         accent: "red",
         paragraphs: [
-          "<strong>Cryptographic Bill of Materials (CBOM) Generator</strong> actively assesses internet-facing and internal TLS 443 endpoints for Post-Quantum Cryptography (NIST ML-KEM) readiness.",
-          "Start by entering FQDNs/IPs directly or discovering subdomains automatically. Six parallel workers execute real <strong>OpenSSL 3.5.7 + oqsprovider</strong> hybrid handshakes to detect 4 server policy levels, then export schema-validated <strong>CycloneDX 1.6 CBOMs</strong> and <strong>Executive PDF reports</strong>."
+          "<strong>Cryptographic Bill of Materials (CBOM) Generator</strong> actively assesses internet-facing and internal TLS endpoints across standard or custom ports for Post-Quantum Cryptography (NIST ML-KEM) readiness and deprecated TLS 1.0/1.1 exposure.",
+          "Enter FQDNs/IPs directly or discover subdomains via <strong>XC Recon</strong>. Six parallel workers execute real <strong>OpenSSL 3.5.7 + oqsprovider</strong> handshakes to classify 4 server policies, then export <strong>Level-2 CycloneDX 1.6 CBOMs</strong> (all 4 asset types + official OIDs) and <strong>Executive PDF reports</strong>."
         ],
         calloutLabel: "INTERACTIVE PRESENTATION TIP",
         callout: "Click any component in the diagram to inspect that stage, or launch the 5-step Guided Walkthrough below.",
@@ -1531,8 +1531,8 @@
             "Keys are encrypted at rest with <strong>AES-128-CBC + HMAC-SHA256</strong> with a 30-day automatic expiry and can also import previously completed domain scans."
           ]
         : [
-            "<strong>XC Recon</strong> is integrated directly inside <code>Generate CBOM</code> so analysts can switch between Direct FQDN/IP scanning and subdomain discovery without leaving the workspace.",
-            "Selected endpoints stay checked across 10-second live polls and flow straight into the 5,000-target batch CBOM assessment queue."
+            "<strong>XC Recon</strong> is integrated directly inside <code>Generate CBOM</code> so analysts can switch between Direct FQDN/IP scanning and subdomain discovery with custom ports without leaving the workspace.",
+            "Selected endpoints stay preserved during live status updates and flow straight into the 5,000-target parallel CBOM assessment queue."
           ];
     return {
       headline: "You cannot migrate cryptography you have not discovered.",
