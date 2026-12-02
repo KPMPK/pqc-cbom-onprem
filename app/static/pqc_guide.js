@@ -264,134 +264,64 @@
     }
   ];
 
-  const NIST_LEVEL_PROFILES = {
-    lvl0: {
-      id: "lvl0",
+  const NIST_LEVEL_ROWS = [
+    {
       level: 0,
-      label: "Level 0 · Vulnerable",
-      tone: "red",
-      accent: "red",
-      color: COLORS.red,
-      kicker: "CYCLONEDX v1.6 · nistQuantumSecurityLevel: 0",
-      title: "Level 0 — Quantum-Vulnerable",
-      activeLayers: ["n4-kex", "n4-sig"],
-      cardId: "n4-lvl0",
-      cardY: 105,
-      jsonTitle: "Key Exchange: X25519 (Classical)",
-      jsonLines: [
-        '"assetType": "algorithm",',
-        '"oid": "1.3.101.110",',
-        '"primitive": "key-agree",',
-        '"parameterSetIdentifier": "256",',
-        '"classicalSecurityLevel": 128,',
-        '"nistQuantumSecurityLevel": 0'
-      ],
-      badgeTitle: "Level 0",
-      badgeSub: "Vulnerable · Enc L1 / L5",
-      badgeAction: "Priority: Upgrade KEX to ML-KEM",
-      paragraphs: [
-        "<strong>nistQuantumSecurityLevel = 0</strong> marks algorithms that provide <strong>zero post-quantum security</strong> because a fault-tolerant quantum computer running <strong>Shor's algorithm</strong> can break them in polynomial time.",
-        "This includes all classical asymmetric cryptography — <code>X25519</code>, <code>P-256/P-384</code> (ECDHE), <code>RSA</code>, <code>ECDSA</code>, and legacy <code>3DES</code>. Even on PQC-ready TLS servers today, X.509 certificate signatures remain Level 0 until <strong>FIPS 204 (ML-DSA)</strong> certificates roll out."
-      ],
-      calloutLabel: "MIGRATION PRIORITY (HNDL RISK)",
-      callout: "Any endpoint with Key Exchange at Level 0 is exposed to Harvest Now, Decrypt Later (HNDL) attacks. Prioritize enabling TLS 1.3 ML-KEM."
+      badgeCls: "l0",
+      benchmark: "Quantum-Vulnerable (Broken by Shor's algorithm)",
+      algs: ["RSA", "ECDSA", "X25519", "P-256 / P-384", "3DES"],
+      tlsStatus: "Yes · Classical Only",
+      tlsCls: "warn",
+      tlsNote: "All legacy classical key exchanges & current X.509 cert signatures"
     },
-    lvl1: {
-      id: "lvl1",
+    {
       level: 1,
-      label: "Level 1 · ML-KEM-512 / AES-128",
-      tone: "blue",
-      accent: "blue",
-      color: COLORS.blue,
-      kicker: "CYCLONEDX v1.6 · nistQuantumSecurityLevel: 1",
-      title: "Level 1 — NIST Category 1 (≥ AES-128)",
-      activeLayers: ["n4-kex", "n4-enc"],
-      cardId: "n4-lvl1",
-      cardY: 199,
-      jsonTitle: "Encryption: AES-128-GCM / ML-KEM-512",
-      jsonLines: [
-        '"assetType": "algorithm",',
-        '"oid": "2.16.840.1.101.3.4.1.6",',
-        '"primitive": "ae",',
-        '"parameterSetIdentifier": "128",',
-        '"classicalSecurityLevel": 128,',
-        '"nistQuantumSecurityLevel": 1'
-      ],
-      badgeTitle: "Level 1",
-      badgeSub: "KEX L1 · ML-KEM-512 / AES-128",
-      badgeAction: "Baseline Quantum-Safe",
-      paragraphs: [
-        "<strong>nistQuantumSecurityLevel = 1</strong> means breaking the algorithm requires quantum computing resources at least comparable to an exhaustive key search on <strong>AES-128</strong> (where Grover's algorithm reduces effective strength from 128 bits to ~64 quantum bits).",
-        "In TLS, this applies to <strong>ML-KEM-512</strong> (FIPS 203 Category 1) and symmetric <strong>AES-128-GCM / AES-128-CBC</strong> ciphers. It provides baseline quantum safety, though NIST and NCSA recommend <strong>Level 3+</strong> for long-lived public TLS protection."
-      ],
-      calloutLabel: "WHY AES-128 IS LEVEL 1 (NOT LEVEL 0)",
-      callout: "Symmetric ciphers resist Shor's algorithm; Grover's algorithm only halves key search complexity, keeping AES-128 at NIST Category 1."
+      badgeCls: "l1",
+      benchmark: "Hardness ≥ exhaustive key search on AES-128",
+      algs: ["ML-KEM-512 (FIPS 203)", "AES-128-GCM / CBC", "SLH-DSA-128"],
+      tlsStatus: "Yes · KEX & Cipher",
+      tlsCls: "yes",
+      tlsNote: "Baseline quantum safety (Grover halves AES-128 to ~64 quantum bits)"
     },
-    lvl3: {
-      id: "lvl3",
+    {
+      level: 2,
+      badgeCls: "l2",
+      benchmark: "Hardness ≥ collision search on SHA-256 / SHA3-256",
+      algs: ["ML-DSA-44 (FIPS 204)", "SHA-256"],
+      tlsStatus: "Future · Cert Signature",
+      tlsCls: "muted",
+      tlsNote: "Not used by TLS KEX; appears when ML-DSA-44 certificates roll out"
+    },
+    {
       level: 3,
-      label: "Level 3 · ML-KEM-768",
-      tone: "green",
-      accent: "green",
-      color: COLORS.green,
-      kicker: "CYCLONEDX v1.6 · nistQuantumSecurityLevel: 3",
-      title: "Level 3 — NIST Category 3 (Recommended)",
-      activeLayers: ["n4-kex"],
-      cardId: "n4-lvl3",
-      cardY: 293,
-      jsonTitle: "Key Exchange: X25519MLKEM768",
-      jsonLines: [
-        '"assetType": "algorithm",',
-        '"oid": "2.16.840.1.101.3.4.4.2",',
-        '"primitive": "kem",',
-        '"parameterSetIdentifier": "768",',
-        '"classicalSecurityLevel": 192,',
-        '"nistQuantumSecurityLevel": 3'
-      ],
-      badgeTitle: "Level 3",
-      badgeSub: "KEX L3 · Enc L5 (AES-256)",
-      badgeAction: "Recommended Industry Default",
-      paragraphs: [
-        "<strong>nistQuantumSecurityLevel = 3</strong> corresponds to NIST PQC Category 3 — computational hardness at least equivalent to breaking <strong>AES-192</strong> on a quantum computer.",
-        "This is the global production standard for PQC-ready TLS 1.3 today: <strong><code>X25519MLKEM768</code></strong> and <strong><code>SecP256r1MLKEM768</code></strong> (NIST FIPS 203 ML-KEM-768), supported by Chrome, Firefox, Edge, Cloudflare, Google, and F5 BIG-IP."
-      ],
-      calloutLabel: "INDUSTRY RECOMMENDED TARGET",
-      callout: "ML-KEM-768 (Level 3) delivers strong post-quantum security with minimal TLS handshake latency — ideal for enterprise & government portals."
+      badgeCls: "l3",
+      recommended: true,
+      benchmark: "Hardness ≥ exhaustive key search on AES-192",
+      algs: ["ML-KEM-768", "X25519MLKEM768", "ML-DSA-65", "AES-192"],
+      tlsStatus: "Yes · Recommended Default",
+      tlsCls: "yes",
+      tlsNote: "Global TLS 1.3 PQC standard (Chrome, Cloudflare, Google, F5 BIG-IP)"
     },
-    lvl5: {
-      id: "lvl5",
+    {
+      level: 4,
+      badgeCls: "l4",
+      benchmark: "Hardness ≥ collision search on SHA-384 / SHA3-384",
+      algs: ["SHA-384"],
+      algNote: "No NIST FIPS 203 / 204 / 205 PQC algorithm is defined at Category 4",
+      tlsStatus: "No · Unused in FIPS PQC",
+      tlsCls: "muted",
+      tlsNote: "Defined in NIST criteria, so production TLS jumps from Level 3 to Level 5"
+    },
+    {
       level: 5,
-      label: "Level 5 · ML-KEM-1024 / AES-256",
-      tone: "teal",
-      accent: "teal",
-      color: COLORS.teal,
-      kicker: "CYCLONEDX v1.6 · nistQuantumSecurityLevel: 5",
-      title: "Level 5 — NIST Category 5 (≥ AES-256)",
-      activeLayers: ["n4-kex", "n4-enc"],
-      cardId: "n4-lvl5",
-      cardY: 387,
-      jsonTitle: "Key Exchange: SecP384r1MLKEM1024",
-      jsonLines: [
-        '"assetType": "algorithm",',
-        '"oid": "2.16.840.1.101.3.4.4.3",',
-        '"primitive": "kem",',
-        '"parameterSetIdentifier": "1024",',
-        '"classicalSecurityLevel": 256,',
-        '"nistQuantumSecurityLevel": 5'
-      ],
-      badgeTitle: "Level 5",
-      badgeSub: "KEX L5 · Enc L5 (AES-256)",
-      badgeAction: "Highest Post-Quantum Assurance",
-      paragraphs: [
-        "<strong>nistQuantumSecurityLevel = 5</strong> is the highest NIST PQC security category, matching the quantum search hardness of <strong>AES-256</strong> (~128 quantum bits of security even against Grover's algorithm).",
-        "Applies to <strong>ML-KEM-1024</strong> (<code>SecP384r1MLKEM1024</code>), future <strong>ML-DSA-87</strong> signatures, and symmetric <strong>AES-256-GCM / ChaCha20-Poly1305</strong> ciphers — preferred for CNSA 2.0, defense, and ultra-long-lived sensitive data."
-      ],
-      calloutLabel: "MAXIMUM QUANTUM STRENGTH",
-      callout: "Pair ML-KEM-1024 (KEX Level 5) with AES-256-GCM or ChaCha20-Poly1305 (Encryption Level 5) for maximum quantum resistance."
+      badgeCls: "l5",
+      benchmark: "Hardness ≥ exhaustive key search on AES-256",
+      algs: ["ML-KEM-1024", "SecP384r1MLKEM1024", "ML-DSA-87", "AES-256-GCM", "ChaCha20-Poly1305"],
+      tlsStatus: "Yes · Highest Assurance",
+      tlsCls: "yes",
+      tlsNote: "Maximum quantum resistance (~128 quantum bits against Grover)"
     }
-  };
-
-  const NIST_LEVEL_ORDER = ["lvl0", "lvl1", "lvl3", "lvl5"];
+  ];
 
   /* ------------------------------------------------------------------------
      State
@@ -418,11 +348,7 @@
     // Scenario 3 state
     discWalkthrough: false,
     discStep: 0,                // 0..3
-    discMode: "heyhack",        // "heyhack" (default active) | "native" (soon) | "both"
-
-    // Scenario 4 state (NIST Quantum Security Levels)
-    nistWalkthrough: false,
-    nistLevel: "lvl3"           // default highlight: Level 3 (ML-KEM-768)
+    discMode: "heyhack"         // "heyhack" (default active) | "native" (soon) | "both"
   };
 
   function isIpLiteral(value) {
@@ -1494,250 +1420,96 @@
   }
 
   /* ------------------------------------------------------------------------
-     SVG Renderer 4: NIST Quantum Security Levels (CycloneDX v1.6)
+     Tab 4 Renderer: NIST Quantum Security Levels Reference Table (0–5)
      ------------------------------------------------------------------------ */
-  function renderNistSvg(svg) {
-    svg.innerHTML = "";
-    svg.setAttribute("viewBox", "0 0 920 470");
-    buildArrowDefs(svg);
+  function renderNistReferenceView(container) {
+    container.innerHTML = "";
 
-    const prof = NIST_LEVEL_PROFILES[state.nistLevel] || NIST_LEVEL_PROFILES.lvl3;
-    const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+    const tableCard = el("div", { className: "fs-nist-table-card" });
+    const wrap = el("div", { className: "fs-nist-table-wrap" });
+    const table = el("table", { className: "fs-nist-table" });
 
-    const layerZones = svgEl("g");
-    const layerPaths = svgEl("g");
-    const layerNodes = svgEl("g");
-    const layerLabels = svgEl("g");
-    const layerPackets = svgEl("g", { class: "fs-packet-layer" });
-    svg.appendChild(layerZones);
-    svg.appendChild(layerPaths);
-    svg.appendChild(layerNodes);
-    svg.appendChild(layerLabels);
-    svg.appendChild(layerPackets);
-
-    const toneFillLight = {
-      red: "rgba(254,242,242,0.85)",
-      blue: "rgba(239,246,255,0.85)",
-      green: "rgba(240,253,244,0.85)",
-      teal: "rgba(240,253,250,0.88)"
-    }[prof.tone] || "rgba(240,253,244,0.85)";
-    const toneFillDark = {
-      red: "rgba(228,0,43,0.10)",
-      blue: "rgba(0,113,227,0.11)",
-      green: "rgba(22,163,74,0.10)",
-      teal: "rgba(13,148,136,0.12)"
-    }[prof.tone] || "rgba(22,163,74,0.10)";
-
-    // Zones
-    drawZone(layerZones, {
-      x: 16, y: 20, w: 220, h: 430,
-      label: "1. TLS Crypto Layers",
-      fill: isDark ? "rgba(0,113,227,0.09)" : "rgba(239,246,255,0.75)",
-      stroke: "#0071E3"
+    const thead = el("thead");
+    const headTr = el("tr");
+    ["NIST Level", "NIST Security Benchmark", "Standard Algorithms", "Seen in TLS KEX / Cipher?"].forEach((h) => {
+      headTr.appendChild(el("th", null, h));
     });
-    drawZone(layerZones, {
-      x: 288, y: 20, w: 292, h: 430,
-      label: "2. nistQuantumSecurityLevel (0–5)",
-      fill: isDark ? toneFillDark : toneFillLight,
-      stroke: prof.color,
-      dashed: true
-    });
-    drawZone(layerZones, {
-      x: 632, y: 20, w: 272, h: 430,
-      label: "3. CycloneDX v1.6 CBOM Output",
-      fill: isDark ? "rgba(124,58,237,0.09)" : "rgba(245,243,255,0.75)",
-      stroke: "#7C3AED"
-    });
+    thead.appendChild(headTr);
+    table.appendChild(thead);
 
-    const isLayerOn = (id) => prof.activeLayers.indexOf(id) !== -1;
+    const tbody = el("tbody");
+    NIST_LEVEL_ROWS.forEach((row) => {
+      const tr = el("tr", row.recommended ? { className: "is-recommended" } : null);
 
-    // Left: 3 TLS Crypto Layers
-    drawNodeCard(layerNodes, {
-      id: "n4-kex", x: 30, y: 66, w: 192, h: 112,
-      title: "Key Exchange (KEX / KEM)",
-      lines: ["Protects traffic against", "Harvest Now, Decrypt Later", "(X25519 vs ML-KEM)"],
-      badge: "Primary PQC Score",
-      badgeColor: isLayerOn("n4-kex") ? prof.color : COLORS.slate,
-      accentStroke: isLayerOn("n4-kex") ? prof.color : COLORS.blue,
-      highlighted: isLayerOn("n4-kex"),
-      dimmed: !isLayerOn("n4-kex")
-    });
+      const tdLvl = el("td");
+      tdLvl.appendChild(el("span", { className: "fs-nist-badge " + row.badgeCls }, "Level " + row.level));
+      tr.appendChild(tdLvl);
 
-    drawNodeCard(layerNodes, {
-      id: "n4-enc", x: 30, y: 196, w: 192, h: 112,
-      title: "Symmetric Encryption",
-      lines: ["Bulk traffic encryption", "Grover halves key search", "(AES-128 vs AES-256)"],
-      badge: "Level 1 or Level 5",
-      badgeColor: isLayerOn("n4-enc") ? prof.color : COLORS.slate,
-      accentStroke: isLayerOn("n4-enc") ? prof.color : COLORS.teal,
-      highlighted: isLayerOn("n4-enc"),
-      dimmed: !isLayerOn("n4-enc")
-    });
+      const tdBench = el("td");
+      tdBench.appendChild(el("strong", null, row.benchmark));
+      tr.appendChild(tdBench);
 
-    drawNodeCard(layerNodes, {
-      id: "n4-sig", x: 30, y: 326, w: 192, h: 112,
-      title: "X.509 Cert & Signature",
-      lines: ["Server identity & trust", "RSA / ECDSA today (L0)", "ML-DSA (FIPS 204) next"],
-      badge: "Auth Roadmap",
-      badgeColor: isLayerOn("n4-sig") ? prof.color : COLORS.slate,
-      accentStroke: isLayerOn("n4-sig") ? prof.color : COLORS.purple,
-      highlighted: isLayerOn("n4-sig"),
-      dimmed: !isLayerOn("n4-sig")
-    });
-
-    // Center: 4 Clickable NIST Quantum Security Level Cards
-    const levelCards = [
-      {
-        id: "n4-lvl0", key: "lvl0", y: 64, color: COLORS.red,
-        title: "Level 0 · Quantum-Vulnerable",
-        lines: ["RSA · ECDSA · X25519 · P-256", "Broken by Shor's algorithm"],
-        badge: "Action: Migrate to ML-KEM"
-      },
-      {
-        id: "n4-lvl1", key: "lvl1", y: 158, color: COLORS.blue,
-        title: "Level 1 · NIST Category 1",
-        lines: ["ML-KEM-512 · AES-128-GCM", "Hardness ≥ AES-128 search"],
-        badge: "Baseline Quantum-Safe"
-      },
-      {
-        id: "n4-lvl3", key: "lvl3", y: 252, color: COLORS.green,
-        title: "Level 3 · NIST Category 3",
-        lines: ["X25519MLKEM768 · ML-KEM-768", "Hardness ≥ AES-192 search"],
-        badge: "Recommended Default"
-      },
-      {
-        id: "n4-lvl5", key: "lvl5", y: 346, color: COLORS.teal,
-        title: "Level 5 · NIST Category 5",
-        lines: ["ML-KEM-1024 · AES-256 · ChaCha20", "Hardness ≥ AES-256 search"],
-        badge: "Highest Assurance"
+      const tdAlg = el("td");
+      const chipsWrap = el("div", { className: "fs-nist-alg-chips" });
+      row.algs.forEach((a) => chipsWrap.appendChild(el("span", { className: "fs-nist-alg-chip" }, a)));
+      tdAlg.appendChild(chipsWrap);
+      if (row.algNote) {
+        const note = el("div", { className: "fs-nist-alg-note", style: "margin-top:4px;" }, row.algNote);
+        tdAlg.appendChild(note);
       }
-    ];
+      tr.appendChild(tdAlg);
 
-    levelCards.forEach((lv) => {
-      const active = lv.key === prof.id;
-      drawNodeCard(layerNodes, {
-        id: lv.id, x: 302, y: lv.y, w: 264, h: 82,
-        title: (active ? "✓ " : "") + lv.title,
-        lines: lv.lines,
-        badge: active ? "SELECTED · " + lv.badge : lv.badge,
-        badgeColor: active ? lv.color : COLORS.slate,
-        accentStroke: lv.color,
-        highlighted: active,
-        dimmed: !active,
-        onClick: () => selectNistLevel(lv.key, false)
-      });
-    });
-
-    // Right Top: Live CycloneDX v1.6 JSON Snippet Card
-    const jg = svgEl("g", { class: "fs-node is-highlighted", "data-node-id": "n4-json" });
-    jg.appendChild(svgEl("rect", {
-      x: 646, y: 66, width: 244, height: 238,
-      class: "fs-node-card",
-      stroke: prof.color,
-      "stroke-width": "2"
-    }));
-    jg.appendChild(svgEl("rect", {
-      x: 647, y: 67, width: 242, height: 4, rx: 2, fill: prof.color
-    }));
-    jg.appendChild(svgEl("text", { x: 658, y: 90, class: "fs-node-title" }, "algorithmProperties (JSON)"));
-    jg.appendChild(svgEl("text", { x: 658, y: 107, class: "fs-node-sub" }, prof.jsonTitle));
-
-    // Inner dark/subtle code surface
-    jg.appendChild(svgEl("rect", {
-      x: 656, y: 118, width: 224, height: 146, rx: 8,
-      fill: isDark ? "rgba(15,23,42,0.72)" : "rgba(241,245,249,0.92)",
-      stroke: isDark ? "rgba(148,163,184,0.22)" : "rgba(148,163,184,0.35)"
-    }));
-    prof.jsonLines.forEach((line, idx) => {
-      const isHighlightLine = line.indexOf("nistQuantumSecurityLevel") !== -1;
-      const ly = 139 + idx * 20;
-      if (isHighlightLine) {
-        jg.appendChild(svgEl("rect", {
-          x: 660, y: ly - 13, width: 216, height: 19, rx: 4,
-          fill: prof.color,
-          opacity: "0.18"
-        }));
+      const tdTls = el("td");
+      tdTls.appendChild(el("span", { className: "fs-nist-tls-tag " + row.tlsCls }, row.tlsStatus));
+      if (row.tlsNote) {
+        tdTls.appendChild(el("div", { style: "font-size:11.5px; color:var(--text-tertiary); margin-top:4px;" }, row.tlsNote));
       }
-      jg.appendChild(svgEl("text", {
-        x: 666, y: ly,
-        class: isHighlightLine ? "fs-pill-text" : "fs-node-sub",
-        fill: isHighlightLine ? prof.color : (isDark ? "#CBD5E1" : "#334155"),
-        "font-family": "ui-monospace, SFMono-Regular, Menlo, monospace",
-        "font-size": isHighlightLine ? "10.2" : "9.8"
-      }, line));
+      tr.appendChild(tdTls);
+
+      tbody.appendChild(tr);
     });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    tableCard.appendChild(wrap);
+    container.appendChild(tableCard);
 
-    // Bottom badge inside JSON card
-    jg.appendChild(svgEl("rect", {
-      x: 658, y: 276, width: 162, height: 17, rx: 8.5,
-      fill: COLORS.purple, opacity: "0.14"
-    }));
-    jg.appendChild(svgEl("text", {
-      x: 666, y: 288, class: "fs-pill-text", fill: COLORS.purple
-    }, "ECMA-424 · CycloneDX 1.6"));
-    layerNodes.appendChild(jg);
+    // Bottom 2-card summary strip (Odd vs Even + CycloneDX v1.6 JSON example)
+    const grid = el("div", { className: "fs-nist-summary-grid" });
 
-    // Right Bottom: Asset Inventory Badge Preview Card
-    drawNodeCard(layerNodes, {
-      id: "n4-badge", x: 646, y: 326, w: 244, h: 112,
-      title: "Asset Inventory Display",
-      lines: [
-        "Badge: " + prof.badgeTitle,
-        "Detail: " + prof.badgeSub,
-        prof.badgeAction
-      ],
-      badge: "NIST " + prof.badgeTitle,
-      badgeColor: prof.color,
-      accentStroke: prof.color,
-      highlighted: true,
-      dimmed: false
-    });
+    const leftCard = el("div", { className: "fs-nist-info-card" });
+    leftCard.appendChild(el("h4", { className: "fs-nist-info-title" }, "Key Takeaways: Why Production TLS Shows Levels 0, 1, 3, 5"));
+    const ul = el("ul", { className: "fs-nist-info-list" });
+    const li1 = el("li");
+    li1.innerHTML = "<strong>Odd levels (1, 3, 5)</strong> benchmark against <strong>AES-128 / 192 / 256</strong> key search — covering all <strong>ML-KEM (FIPS 203)</strong> key exchanges and TLS symmetric ciphers (<code>AES</code>, <code>ChaCha20</code>).";
+    const li2 = el("li");
+    li2.innerHTML = "<strong>Even levels (2, 4)</strong> benchmark against <strong>SHA-256 / SHA-384</strong> collision search — Level 2 applies to <strong>ML-DSA-44</strong> signatures, while <strong>no NIST FIPS PQC standard uses Level 4</strong>.";
+    const li3 = el("li");
+    li3.innerHTML = "<strong>Asset Inventory Badge</strong> reflects the endpoint's <strong>Key Exchange (KEX / KEM)</strong> level (primary Harvest-Now, Decrypt-Later defense) alongside the symmetric encryption level (<code>Enc L1 / L5</code>).";
+    ul.appendChild(li1);
+    ul.appendChild(li2);
+    ul.appendChild(li3);
+    leftCard.appendChild(ul);
+    grid.appendChild(leftCard);
 
-    // Animated Flow Paths: TLS Layers -> Selected NIST Level
-    const colorKeyFor = (hex) => Object.keys(COLORS).find((k) => COLORS[k] === hex) || "blue";
-    const activeKey = colorKeyFor(prof.color);
+    const rightCard = el("div", { className: "fs-nist-info-card" });
+    rightCard.appendChild(el("h4", { className: "fs-nist-info-title" }, "Example in CycloneDX v1.6 CBOM (ECMA-424)"));
+    const pre = el("pre", { className: "fs-nist-json-pre" });
+    pre.innerHTML =
+      '"name": "Key Exchange: X25519MLKEM768",\n' +
+      '"cryptoProperties": {\n' +
+      '  "assetType": "algorithm",\n' +
+      '  "oid": "2.16.840.1.101.3.4.4.2",\n' +
+      '  "algorithmProperties": {\n' +
+      '    "primitive": "kem",\n' +
+      '    "parameterSetIdentifier": "768",\n' +
+      '    "classicalSecurityLevel": 192,\n' +
+      '    <span class="fs-nist-json-hl">"nistQuantumSecurityLevel": 3</span>\n' +
+      '  }\n' +
+      '}';
+    rightCard.appendChild(pre);
+    grid.appendChild(rightCard);
 
-    const layerAnchors = [
-      { id: "n4-kex", y: 122, flowId: "n4-f-kex" },
-      { id: "n4-enc", y: 252, flowId: "n4-f-enc" },
-      { id: "n4-sig", y: 382, flowId: "n4-f-sig" }
-    ];
-    layerAnchors.forEach((la) => {
-      const on = isLayerOn(la.id);
-      drawFlowPath(layerPaths, layerLabels, {
-        id: la.flowId,
-        d: "M 222 " + la.y + " C 260 " + la.y + ", 262 " + prof.cardY + ", 298 " + prof.cardY,
-        color: on ? prof.color : COLORS.slate,
-        arrowKey: on ? activeKey : "slate",
-        active: on,
-        speed: 95,
-        packets: 2
-      });
-    });
-
-    // Active NIST Level -> CycloneDX JSON card
-    drawFlowPath(layerPaths, layerLabels, {
-      id: "n4-f-json",
-      d: "M 566 " + prof.cardY + " C 606 " + prof.cardY + ", 606 188, 642 188",
-      color: prof.color,
-      arrowKey: activeKey,
-      active: true,
-      speed: 105,
-      packets: 2,
-      label: "Level " + prof.level,
-      labelPos: [604, Math.round((prof.cardY + 188) / 2) - 12]
-    });
-
-    // JSON card -> Asset Inventory Badge card
-    drawFlowPath(layerPaths, layerLabels, {
-      id: "n4-f-badge",
-      d: "M 768 304 L 768 322",
-      color: prof.color,
-      arrowKey: activeKey,
-      active: true,
-      speed: 75,
-      packets: 1
-    });
+    container.appendChild(grid);
   }
 
   /* ------------------------------------------------------------------------
@@ -1880,20 +1652,18 @@
     }
 
     if (state.scenario === "nist") {
-      const n = NIST_LEVEL_PROFILES[state.nistLevel] || NIST_LEVEL_PROFILES.lvl3;
-      const idx = NIST_LEVEL_ORDER.indexOf(n.id);
       return {
-        headline: "What is nistQuantumSecurityLevel (0–5) in CycloneDX v1.6?",
-        subtitle: "Select a NIST PQC security category below to see how TLS key exchange, encryption, and X.509 certificates are graded inside your CBOM and Asset Inventory.",
-        kicker: n.kicker,
-        title: n.title,
-        accent: n.accent,
-        paragraphs: n.paragraphs,
-        calloutLabel: n.calloutLabel,
-        callout: n.callout,
-        totalSteps: NIST_LEVEL_ORDER.length,
-        currentStep: idx,
-        inWalkthrough: state.nistWalkthrough
+        headline: "What is nistQuantumSecurityLevel (0–5)?",
+        subtitle: "Standardized CycloneDX v1.6 (ECMA-424) grading scale mapping every TLS algorithm to NIST Post-Quantum Cryptography security categories.",
+        kicker: "CYCLONEDX v1.6 · REFERENCE GUIDE",
+        title: "NIST Quantum Security Levels",
+        accent: "green",
+        paragraphs: [
+          "<code>nistQuantumSecurityLevel</code> is a standardized integer (<strong>0–5</strong>) defined in <strong>OWASP CycloneDX v1.6 (ECMA-424)</strong> so automated security tools, GRC platforms, and auditors can immediately tell whether an algorithm is quantum-safe without guessing from algorithm names.",
+          "<strong>Level 0</strong> flags quantum-vulnerable classical cryptography (RSA, ECDSA, X25519, ECDHE). <strong>Levels 1–5</strong> map directly to NIST PQC security strength categories, paired alongside <code>classicalSecurityLevel</code> (in bits per NIST SP 800-57)."
+        ],
+        calloutLabel: "PRESENTATION SUMMARY",
+        callout: "TLS Key Exchange (ML-KEM) and symmetric ciphers fall on odd levels (1, 3, 5). Even levels (2, 4) measure SHA-256/384 collisions — Level 4 has no NIST FIPS PQC algorithm today."
       };
     }
 
@@ -2055,21 +1825,6 @@
     }
 
     if (state.scenario === "nist") {
-      container.appendChild(el("span", { className: "fs-interactive-label" }, "Inspect NIST Level:"));
-      NIST_LEVEL_ORDER.forEach((key) => {
-        const n = NIST_LEVEL_PROFILES[key];
-        const btn = el("button", {
-          type: "button",
-          className: "fs-sim-btn" + (state.nistLevel === key ? " active" : ""),
-          dataset: { tone: n.tone }
-        });
-        const dot = el("span", { className: "fs-sim-dot" });
-        dot.style.background = n.color;
-        btn.appendChild(dot);
-        btn.appendChild(document.createTextNode(n.label));
-        btn.addEventListener("click", () => selectNistLevel(key, false));
-        container.appendChild(btn);
-      });
       return;
     }
 
@@ -2123,14 +1878,6 @@
     renderAll();
   }
 
-  function selectNistLevel(key, keepWalkthrough) {
-    if (!NIST_LEVEL_PROFILES[key]) return;
-    state.scenario = "nist";
-    state.nistLevel = key;
-    if (!keepWalkthrough) state.nistWalkthrough = false;
-    renderAll();
-  }
-
   function startWalkthrough() {
     state.narrativeCollapsed = false;
     if (state.scenario === "workflow") {
@@ -2139,10 +1886,7 @@
     } else if (state.scenario === "probing") {
       state.probeWalkthrough = true;
       state.probeProfile = PROBE_ORDER[0];
-    } else if (state.scenario === "nist") {
-      state.nistWalkthrough = true;
-      state.nistLevel = NIST_LEVEL_ORDER[0];
-    } else {
+    } else if (state.scenario === "discovery") {
       state.discWalkthrough = true;
       state.discStep = 0;
     }
@@ -2154,9 +1898,7 @@
       state.wfWalkthrough = false;
     } else if (state.scenario === "probing") {
       state.probeWalkthrough = false;
-    } else if (state.scenario === "nist") {
-      state.nistWalkthrough = false;
-    } else {
+    } else if (state.scenario === "discovery") {
       state.discWalkthrough = false;
       state.discMode = "both";
     }
@@ -2171,11 +1913,7 @@
       const idx = PROBE_ORDER.indexOf(state.probeProfile);
       const next = Math.max(0, Math.min(PROBE_ORDER.length - 1, idx + delta));
       state.probeProfile = PROBE_ORDER[next];
-    } else if (state.scenario === "nist") {
-      const idx = NIST_LEVEL_ORDER.indexOf(state.nistLevel);
-      const next = Math.max(0, Math.min(NIST_LEVEL_ORDER.length - 1, idx + delta));
-      state.nistLevel = NIST_LEVEL_ORDER[next];
-    } else {
+    } else if (state.scenario === "discovery") {
       state.discWalkthrough = true;
       state.discStep = Math.max(0, Math.min(DISCOVERY_STEPS.length - 1, state.discStep + delta));
     }
@@ -2195,10 +1933,7 @@
     } else if (state.scenario === "probing") {
       state.probeWalkthrough = false;
       state.probeProfile = "server_preference";
-    } else if (state.scenario === "nist") {
-      state.nistWalkthrough = false;
-      state.nistLevel = "lvl3";
-    } else {
+    } else if (state.scenario === "discovery") {
       state.discWalkthrough = false;
       state.discStep = 0;
       state.discMode = "heyhack";
@@ -2229,12 +1964,17 @@
       tab.setAttribute("aria-selected", on ? "true" : "false");
     });
 
-    // Play/Pause button
+    const isRefTable = state.scenario === "nist";
+
+    // Play/Pause & Reset buttons (hidden on static Reference Table tab)
     const playBtn = document.getElementById("fs-play-btn");
     if (playBtn) {
+      playBtn.hidden = isRefTable;
       playBtn.textContent = state.playing ? "⏸ Pause flow" : "▶ Play flow";
       playBtn.classList.toggle("paused", !state.playing);
     }
+    const resetBtn = document.getElementById("fs-reset-btn");
+    if (resetBtn) resetBtn.hidden = isRefTable;
 
     // Stage collapse state
     const stage = document.getElementById("fs-stage");
@@ -2281,7 +2021,10 @@
     const stepDots = document.getElementById("fs-step-dots");
     const prevBtn = document.getElementById("fs-step-prev");
     const nextBtn = document.getElementById("fs-step-next");
-    const showStepBar = meta.inWalkthrough || state.scenario === "probing" || state.scenario === "nist";
+    const narrativeFoot = document.getElementById("fs-narrative-foot");
+    const showStepBar = !isRefTable && (meta.inWalkthrough || state.scenario === "probing");
+
+    if (narrativeFoot) narrativeFoot.hidden = isRefTable;
 
     if (stepBar && stepDots && prevBtn && nextBtn) {
       stepBar.hidden = !showStepBar;
@@ -2296,7 +2039,6 @@
           dot.addEventListener("click", () => {
             if (state.scenario === "workflow") jumpWorkflowStep(i);
             else if (state.scenario === "probing") selectProbeProfile(PROBE_ORDER[i], state.probeWalkthrough);
-            else if (state.scenario === "nist") selectNistLevel(NIST_LEVEL_ORDER[i], state.nistWalkthrough);
             else jumpDiscoveryStep(i);
           });
           stepDots.appendChild(dot);
@@ -2308,32 +2050,49 @@
 
     // Walkthrough CTA button
     const wtBtn = document.getElementById("fs-walkthrough-btn");
-    if (wtBtn) {
+    if (wtBtn && !isRefTable) {
       wtBtn.classList.toggle("active", meta.inWalkthrough);
       wtBtn.textContent = meta.inWalkthrough
         ? "↺ Restart walkthrough · " + meta.totalSteps + " steps"
         : "▶ Guided walkthrough · " + meta.totalSteps + " steps";
     }
 
-    // Interactive Control Strip
+    // Interactive Control Strip & Legend (diagram scenarios only)
     const bar = document.getElementById("fs-interactive-bar");
-    if (bar) renderInteractiveBar(bar);
+    if (bar) {
+      bar.hidden = isRefTable;
+      if (!isRefTable) renderInteractiveBar(bar);
+    }
 
-    // Legend
+    const legendCard = document.getElementById("fs-legend-card");
+    if (legendCard) legendCard.hidden = isRefTable;
+
     const legendBody = document.getElementById("fs-legend-body");
-    if (legendBody) {
+    if (legendBody && !isRefTable) {
       legendBody.hidden = !state.legendOpen;
       renderLegend(legendBody);
     }
 
+    // Toggle between Animated SVG Diagram vs Structured Reference Table
+    const svgFrame = document.getElementById("fs-svg-frame");
+    const canvasHint = document.getElementById("fs-canvas-hint");
+    const nistRef = document.getElementById("fs-nist-ref");
+    if (svgFrame) svgFrame.hidden = isRefTable;
+    if (canvasHint) canvasHint.hidden = isRefTable;
+    if (nistRef) {
+      nistRef.hidden = !isRefTable;
+      if (isRefTable) renderNistReferenceView(nistRef);
+    }
+
     // SVG Diagram
     const svg = document.getElementById("fs-diagram-svg");
-    if (svg) {
+    if (svg && !isRefTable) {
       if (state.scenario === "workflow") renderWorkflowSvg(svg);
       else if (state.scenario === "probing") renderProbingSvg(svg);
-      else if (state.scenario === "nist") renderNistSvg(svg);
       else renderDiscoverySvg(svg);
       rebuildPackets(svg);
+    } else if (isRefTable) {
+      animPackets = [];
     }
   }
 

@@ -10,7 +10,8 @@
   width: 100%;
 }
 
-.guide-panel[hidden] {
+.guide-panel[hidden],
+.fs-shell [hidden] {
   display: none !important;
 }
 
@@ -973,6 +974,214 @@ body.fs-presenting .fs-shell {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
   color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   Tab 4: Structured NIST Quantum Security Levels Reference Table
+   ========================================================================== */
+.fs-nist-ref {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fs-nist-ref[hidden] {
+  display: none !important;
+}
+
+.fs-nist-table-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+}
+
+:root:not([data-theme="light"]) .fs-nist-table-card {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.fs-nist-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.fs-nist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fs-nist-table thead th {
+  text-align: left;
+  padding: 13px 16px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em !important;
+  color: var(--text-tertiary) !important;
+  background: var(--bg-subtle) !important;
+  border-bottom: 1px solid var(--border-hairline) !important;
+  white-space: nowrap;
+}
+
+.fs-nist-table tbody td {
+  padding: 13px 16px !important;
+  border-bottom: 1px solid var(--border-hairline);
+  vertical-align: middle;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+.fs-nist-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.fs-nist-table tbody tr.is-recommended {
+  background: rgba(22, 163, 74, 0.05);
+}
+
+:root:not([data-theme="light"]) .fs-nist-table tbody tr.is-recommended {
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.fs-nist-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.fs-nist-badge.l0 { background: rgba(228, 0, 43, 0.12); color: #C80024; border: 1px solid rgba(228, 0, 43, 0.34); }
+.fs-nist-badge.l1 { background: rgba(0, 113, 227, 0.12); color: #005BB5; border: 1px solid rgba(0, 113, 227, 0.32); }
+.fs-nist-badge.l2 { background: rgba(124, 58, 237, 0.11); color: #6D28D9; border: 1px solid rgba(124, 58, 237, 0.28); }
+.fs-nist-badge.l3 { background: rgba(22, 163, 74, 0.14); color: #15803D; border: 1px solid rgba(22, 163, 74, 0.36); }
+.fs-nist-badge.l4 { background: rgba(100, 116, 139, 0.13); color: #475569; border: 1px solid rgba(100, 116, 139, 0.3); }
+.fs-nist-badge.l5 { background: rgba(13, 148, 136, 0.14); color: #0F766E; border: 1px solid rgba(13, 148, 136, 0.36); }
+
+:root:not([data-theme="light"]) .fs-nist-badge.l0 { color: #FF6B81; }
+:root:not([data-theme="light"]) .fs-nist-badge.l1 { color: #60A5FA; }
+:root:not([data-theme="light"]) .fs-nist-badge.l2 { color: #C4B5FD; }
+:root:not([data-theme="light"]) .fs-nist-badge.l3 { color: #4ADE80; }
+:root:not([data-theme="light"]) .fs-nist-badge.l4 { color: #CBD5E1; }
+:root:not([data-theme="light"]) .fs-nist-badge.l5 { color: #2DD4BF; }
+
+.fs-nist-alg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fs-nist-alg-chip {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.fs-nist-alg-note {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+
+.fs-nist-tls-tag {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.fs-nist-tls-tag.yes   { background: rgba(22, 163, 74, 0.13); color: #15803D; }
+.fs-nist-tls-tag.warn  { background: rgba(228, 0, 43, 0.11); color: #C80024; }
+.fs-nist-tls-tag.muted { background: rgba(100, 116, 139, 0.14); color: var(--text-secondary); }
+
+:root:not([data-theme="light"]) .fs-nist-tls-tag.yes  { color: #4ADE80; }
+:root:not([data-theme="light"]) .fs-nist-tls-tag.warn { color: #FF6B81; }
+
+.fs-nist-summary-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 14px;
+}
+
+.fs-nist-info-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  padding: 15px 18px;
+}
+
+.fs-nist-info-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin: 0 0 10px;
+}
+
+.fs-nist-info-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.fs-nist-info-list li {
+  margin-bottom: 6px;
+}
+
+.fs-nist-info-list li:last-child {
+  margin-bottom: 0;
+}
+
+.fs-nist-info-list strong {
+  color: var(--text-primary);
+}
+
+.fs-nist-json-pre {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  overflow-x: auto;
+}
+
+.fs-nist-json-hl {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(22, 163, 74, 0.16);
+  color: #15803D;
+  font-weight: 700;
+}
+
+:root:not([data-theme="light"]) .fs-nist-json-hl {
+  color: #4ADE80;
+}
+
+@media (max-width: 960px) {
+  .fs-nist-summary-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ==========================================================================
