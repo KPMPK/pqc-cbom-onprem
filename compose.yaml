@@ -3,8 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: pqc-cbom-onprem:latest
-    container_name: pqc-cbom-onprem
+    image: pqc-cbom-selfhost:latest
+    container_name: pqc-cbom-selfhost
     restart: unless-stopped
     ports:
       - "${PQC_PORT:-8080}:8080"

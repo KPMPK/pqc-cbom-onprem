@@ -1,6 +1,6 @@
-# PQC Readiness & CBOM Generator (On-Premise Edition)
+# PQC Readiness & CBOM Generator (Self-Hosted Edition)
 
-Self-hosted **Post-Quantum Cryptography (PQC) Readiness & Cryptographic Bill of Materials (CBOM) Generator** designed for on-premise deployment with Docker Compose — **no external SSO / Google login required**.
+Self-hosted **Post-Quantum Cryptography (PQC) Readiness & Cryptographic Bill of Materials (CBOM) Generator** designed for on-premise / self-hosted deployment with Docker Compose — **no external SSO / Google login required**.
 
 ## Key Capabilities
 
@@ -12,8 +12,8 @@ Self-hosted **Post-Quantum Cryptography (PQC) Readiness & Cryptographic Bill of 
   - **Classical Only** (Red)
 - **Parallel TLS 1.0 / 1.1 / 1.2 / 1.3 Detection:** Identifies all accepted TLS versions and flags deprecated TLS 1.0 / 1.1 (RFC 8996).
 - **XC Recon Integration (Optional BYOK):** Discover subdomains across custom ports using your personal XC Recon API key (encrypted at rest inside `/data`).
-- **Audit-Ready Outputs (`Asset Inventory`):** Export schema-validated **OWASP CycloneDX v1.6 CBOM JSON** (compatible with OWASP Sunshine & CBOMkit) and **English A4 Assessment Reports (`Download Report`)**.
-- **Interactive Presentation Guide (`How It Works`):** Built-in Flowscape-style interactive architecture walkthrough and live 3-level PQC policy simulator.
+- **Audit-Ready Outputs (`Asset Inventory`):** Export schema-validated **Level-2 OWASP CycloneDX v1.6 CBOM JSON** (all 4 asset types, official OIDs, `classicalSecurityLevel`, and `nistQuantumSecurityLevel` — compatible with sbomify, OWASP Sunshine & CBOMkit) and **English A4 Assessment Reports (`Download Report`)**.
+- **Interactive Presentation Guide (`How It Works`):** Built-in Flowscape-style interactive architecture walkthrough, live 3-level PQC policy simulator, and NIST Quantum Security Levels (0–5) reference table.
 
 ---
 
@@ -24,12 +24,12 @@ Self-hosted **Post-Quantum Cryptography (PQC) Readiness & Cryptographic Bill of 
 
 ---
 
-## Quick Start (On-Premise Installation)
+## Quick Start (Self-Hosted Installation)
 
 ```bash
 # 1. Clone this repository
-git clone https://github.com/KPMPK/pqc-cbom-onprem.git
-cd pqc-cbom-onprem
+git clone https://github.com/KPMPK/pqc-cbom-selfhost.git
+cd pqc-cbom-selfhost
 
 # 2. (Optional) Customize port or organization name
 cp .env.example .env
