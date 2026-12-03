@@ -222,7 +222,7 @@
             <form id="recon-form" class="form-body">
               <div>
                 <label class="field-label">Discovery Engine</label>
-                <div class="recon-mode-grid" role="radiogroup" aria-label="Discovery Engine Mode">
+                <div class="recon-mode-grid single-engine" role="radiogroup" aria-label="Discovery Engine Mode">
                   <label class="recon-mode-option active" id="recon-mode-heyhack-label">
                     <input type="radio" name="recon_mode" id="recon-mode-heyhack" value="heyhack" checked>
                     <div class="recon-mode-content">
@@ -233,7 +233,7 @@
                       <div class="recon-mode-desc">External EASM deep subdomain enumeration via XC Recon API using your personal BYOK key</div>
                     </div>
                   </label>
-                  <label class="recon-mode-option is-disabled" id="recon-mode-native-label" aria-disabled="true">
+                  <label class="recon-mode-option is-disabled" id="recon-mode-native-label" aria-disabled="true" hidden>
                     <input type="radio" name="recon_mode" id="recon-mode-native" value="native" disabled>
                     <div class="recon-mode-content">
                       <div class="recon-mode-title">

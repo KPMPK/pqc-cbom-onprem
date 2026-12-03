@@ -2184,6 +2184,14 @@ tr.json-view-row pre {
   gap: 12px;
 }
 
+.recon-mode-grid.single-engine {
+  grid-template-columns: 1fr;
+}
+
+.recon-mode-option[hidden] {
+  display: none !important;
+}
+
 .recon-mode-option {
   position: relative;
   display: flex !important;
