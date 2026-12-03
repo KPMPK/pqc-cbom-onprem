@@ -76,16 +76,16 @@
       id: "inventory",
       shortLabel: "4. Asset Inventory",
       kicker: "STEP 4 OF 5 · CRYPTOGRAPHIC INVENTORY",
-      title: "Root-Domain Grouping, NIST Levels & Filters",
+      title: "Root-Domain Grouping, TLS Chips & Filters",
       accent: "blue",
       nodes: ["wf-engine", "wf-inventory"],
       flows: ["wf-f7"],
       paragraphs: [
-        "Every completed assessment is grouped by <strong>Root Domain</strong> inside <code>Asset Inventory</code> — displaying per-port <strong>TLS 1.0–1.3 chips</strong> (red warnings on deprecated TLS 1.0/1.1) and each endpoint's <strong>NIST Quantum Level</strong> badge.",
+        "Every completed assessment is grouped by <strong>Root Domain</strong> inside <code>Asset Inventory</code> — displaying per-port <strong>TLS 1.0–1.3 chips</strong> (with red warnings on deprecated TLS 1.0/1.1) and each endpoint's PQC policy verdict.",
         "Use the hierarchical <strong>Inventory Filter</strong> in the left sidebar to inspect <code>Show All</code>, all <code>PQC</code> endpoints, or drill into <code>PQC only</code>, <code>PQC first (legacy fallback)</code>, <code>Client-driven PQC</code>, and <code>Classical Only</code>."
       ],
       calloutLabel: "ENTERPRISE VISIBILITY",
-      callout: "Switch to Tab 4 (NIST Quantum Levels) for an interactive breakdown of nistQuantumSecurityLevel (0–5)."
+      callout: "Switch to Tab 4 (NIST Quantum Levels) for a full reference table of nistQuantumSecurityLevel (0–5) used inside CBOM JSON."
     },
     {
       id: "deliverables",
@@ -744,7 +744,7 @@
     drawNodeCard(layerNodes, {
       id: "wf-inventory", x: 272, y: 326, w: 218, h: 98,
       title: "Asset Inventory",
-      lines: ["Grouped by Root Domain", "TLS 1.0–1.3 & NIST Level (0–5)", "Hierarchical policy filter"],
+      lines: ["Grouped by Root Domain", "Per-port TLS 1.0–1.3 chips", "Hierarchical policy filter"],
       badge: "Multi-Domain View",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
@@ -1484,7 +1484,7 @@
     const li2 = el("li");
     li2.innerHTML = "<strong>Even levels (2, 4)</strong> benchmark against <strong>SHA-256 / SHA-384</strong> collision search — Level 2 applies to <strong>ML-DSA-44</strong> signatures, while <strong>no NIST FIPS PQC standard uses Level 4</strong>.";
     const li3 = el("li");
-    li3.innerHTML = "<strong>Asset Inventory Badge</strong> reflects the endpoint's <strong>Key Exchange (KEX / KEM)</strong> level (primary Harvest-Now, Decrypt-Later defense) alongside the symmetric encryption level (<code>Enc L1 / L5</code>).";
+    li3.innerHTML = "<strong>Inside CycloneDX v1.6 CBOM JSON:</strong> every <code>algorithm</code> component records its own <code>nistQuantumSecurityLevel</code> and <code>classicalSecurityLevel</code> — so Key Exchange (ML-KEM = L3/L5), Symmetric Encryption (AES-256 = L5), and X.509 Signatures (RSA/ECDSA = L0) are graded independently.";
     ul.appendChild(li1);
     ul.appendChild(li2);
     ul.appendChild(li3);
