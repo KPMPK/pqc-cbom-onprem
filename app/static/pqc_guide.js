@@ -121,8 +121,8 @@
       outColor: COLORS.red,
       outLabel: "Classical Only",
       paragraphs: [
-        "<strong>Probe 1 (PQC-Only Offer)</strong> sends a TLS 1.3 ClientHello offering only Post-Quantum hybrid groups such as <code>X25519MLKEM768</code>.",
-        "Because the server has no ML-KEM support configured, it rejects the PQC handshake. The engine then captures the actual negotiated classical group (e.g., <code>X25519</code> or <code>P-256</code> with its official OID) alongside TLS 1.0–1.3 checks and classifies the endpoint as <strong>Classical Only</strong>."
+        "<strong>Probe 1 (PQC-Only Offer)</strong> sends a TLS 1.3 ClientHello containing <strong>11 NIST FIPS 203 ML-KEM groups</strong> (both Hybrid and Pure: <code>X25519MLKEM768</code>, <code>SecP256r1MLKEM768</code>, <code>SecP384r1MLKEM1024</code>, <code>MLKEM512/768/1024</code>, etc.). Experimental non-FIPS algorithms (FrodoKEM, BIKE, HQC) are excluded to avoid oversized ClientHello drops.",
+        "When the server rejects all 11 ML-KEM groups, the engine runs a <strong>Classical confirmation probe</strong> across 5 groups (<code>X25519 : P-256 : P-384 : P-521 : ffdhe2048</code>) alongside parallel <strong>TLS 1.0–1.3</strong> checks to record the exact classical group &amp; OID, and classifies the endpoint as <strong>Classical Only</strong>."
       ],
       calloutLabel: "SECURITY POSTURE · NIST QUANTUM LEVEL 0",
       callout: "nistQuantumSecurityLevel = 0 (Quantum-Vulnerable). Exposed to Harvest-Now, Decrypt-Later (HNDL) attacks — upgrade TLS stack or ADC to ML-KEM (Level 3+)."
@@ -179,7 +179,7 @@
       kicker: "SIMULATOR · POLICY: PQC ONLY",
       title: "PQC only (Strict Enforcement)",
       serverName: "pqc-only.example.com:443",
-      serverConfig: ["TLS 1.3 Only · Strict PQC", "X25519MLKEM768 : X25519KYBER768"],
+      serverConfig: ["TLS 1.3 Only · Strict PQC", "X25519MLKEM768 : SecP256r1MLKEM768"],
       verdictId: "pv-only",
       p1: { active: true, status: "ok",   label: "✓ X25519MLKEM768", detail: "PQC handshake succeeded", color: COLORS.green },
       p2: { active: true, status: "hrr",  label: "↻ HRR → ML-KEM", detail: "Server forced PQC via HRR", color: COLORS.green },
@@ -1011,7 +1011,7 @@
     drawNodeCard(layerNodes, {
       id: "p2-p1", x: 30, y: 68, w: 196, h: 106,
       title: "Probe 1 · PQC-Only Offer",
-      lines: ["ClientHello offers ONLY", "ML-KEM hybrid groups", "(X25519MLKEM768, etc.)"],
+      lines: ["11 FIPS 203 ML-KEM groups", "Hybrid: X25519 / P256 / P384", "Pure: MLKEM 512 / 768 / 1024"],
       badge: prof.p1.label,
       badgeColor: prof.p1.color,
       accentStroke: prof.p1.color,
@@ -1033,7 +1033,7 @@
     drawNodeCard(layerNodes, {
       id: "p2-p3", x: 30, y: 320, w: 196, h: 106,
       title: "Probe 3 · Classical-Only",
-      lines: ["Simulates legacy browser", "with zero PQC groups to", "test strict enforcement"],
+      lines: ["Classical-only ClientHello:", "X25519 · P-256 · P-384", "P-521 · ffdhe2048"],
       badge: prof.p3.label,
       badgeColor: prof.p3.color,
       accentStroke: prof.p3.active ? prof.p3.color : COLORS.slate,
@@ -1510,6 +1510,68 @@
     grid.appendChild(rightCard);
 
     container.appendChild(grid);
+
+    // 3rd Full-Width Reference Card: Exact TLS Groups Tested by the Probe Engine
+    const probeCard = el("div", { className: "fs-nist-table-card" });
+    const probeWrap = el("div", { className: "fs-nist-table-wrap" });
+    const probeTable = el("table", { className: "fs-nist-table" });
+
+    const pHead = el("thead");
+    const pHeadTr = el("tr");
+    ["Probe Scope", "Exact Groups / Protocols Tested", "Purpose & Design Rationale"].forEach((h) => {
+      pHeadTr.appendChild(el("th", null, h));
+    });
+    pHead.appendChild(pHeadTr);
+    probeTable.appendChild(pHead);
+
+    const pBody = el("tbody");
+    const probeRows = [
+      {
+        badge: "PQC Probe (11 Groups)",
+        badgeCls: "l3",
+        chips: [
+          "X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "SecP256r1MLKEM512",
+          "x25519_mlkem512", "p384_mlkem768", "p521_mlkem1024", "x448_mlkem768",
+          "MLKEM768", "MLKEM1024", "MLKEM512"
+        ],
+        note: "Covers all IETF Hybrid, oqsprovider Hybrid, and Pure NIST FIPS 203 ML-KEM groups over TLS 1.3."
+      },
+      {
+        badge: "Classical Confirmation (5 Groups)",
+        badgeCls: "l0",
+        chips: ["X25519", "P-256", "P-384", "P-521", "ffdhe2048", "TLS 1.0 / 1.1 / 1.2 / 1.3"],
+        note: "Triggered when all 11 ML-KEM groups fail (or in Probe 3) to capture the exact classical group, OID, and legacy TLS exposure."
+      },
+      {
+        badge: "Why ML-KEM Only?",
+        badgeCls: "l4",
+        chips: ["Excluded: FrodoKEM", "BIKE", "HQC", "KyberDraft00"],
+        note: "Production TLS 1.3 PQC standardized on NIST FIPS 203 (ML-KEM). Excluding non-standard experimental KEMs keeps ClientHello compact so legacy firewalls do not drop the handshake."
+      }
+    ];
+
+    probeRows.forEach((pr) => {
+      const tr = el("tr");
+      const td1 = el("td");
+      td1.appendChild(el("span", { className: "fs-nist-badge " + pr.badgeCls }, pr.badge));
+      tr.appendChild(td1);
+
+      const td2 = el("td");
+      const cw = el("div", { className: "fs-nist-alg-chips" });
+      pr.chips.forEach((c) => cw.appendChild(el("span", { className: "fs-nist-alg-chip" }, c)));
+      td2.appendChild(cw);
+      tr.appendChild(td2);
+
+      const td3 = el("td");
+      td3.textContent = pr.note;
+      tr.appendChild(td3);
+      pBody.appendChild(tr);
+    });
+
+    probeTable.appendChild(pBody);
+    probeWrap.appendChild(probeTable);
+    probeCard.appendChild(probeWrap);
+    container.appendChild(probeCard);
   }
 
   /* ------------------------------------------------------------------------
@@ -1754,6 +1816,9 @@
       addDotItem(COLORS.yellow, "PQC first (legacy fallback)");
       addDotItem(COLORS.orange, "Client-driven PQC");
       addDotItem(COLORS.red, "Classical Only");
+      addSection("Tested Groups");
+      addDotItem(COLORS.blue, "PQC (11): FIPS 203 ML-KEM");
+      addDotItem(COLORS.slate, "Classical (5): X25519 / P-256..521 / ffdhe2048");
       addSection("Probe Signals");
       addLineItem(COLORS.green, "ML-KEM Accepted", false);
       addLineItem(COLORS.yellow, "HelloRetryRequest (HRR)", true);
