@@ -152,7 +152,7 @@
             <span>Direct FQDN / IP</span>
           </button>
           <button type="button" class="scan-mode-tab" role="tab" aria-selected="false" data-scan-mode="recon" id="scan-tab-recon">
-            <span>XC Recon</span>
+            <span>Subdomain Discovery</span>
           </button>
         </div>
 
@@ -187,14 +187,14 @@
           </div>
         </div>
 
-        <!-- SUB-VIEW B: XC Recon Discovery (Integrated inside Generate CBOM) -->
+        <!-- SUB-VIEW B: Subdomain Discovery (Built-in Fast Recon & XC Recon BYOK) -->
         <div class="scan-subview" id="scan-subview-recon" data-scan-subview="recon" hidden>
           <div class="surface-card" id="recon-discovery-card">
             <div class="card-header">
               <div>
-                <div class="eyebrow">SUBDOMAIN DISCOVERY · XC RECON (BYOK)</div>
-                <h2>XC Recon Discovery</h2>
-                <p class="safe-note">Discover subdomains and HTTPS endpoints using your personal XC Recon API key (BYOK), then queue selected endpoints directly for PQC &amp; CBOM assessment.</p>
+                <div class="eyebrow">SUBDOMAIN DISCOVERY · BUILT-IN FAST RECON &amp; XC RECON (BYOK)</div>
+                <h2>Subdomain Discovery</h2>
+                <p class="safe-note">Discover live subdomains and HTTPS endpoints using <strong>Built-in Fast Recon</strong> (zero API key required) or <strong>XC Recon (BYOK)</strong>, then queue selected endpoints directly for PQC &amp; CBOM assessment.</p>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span id="byok-status-pill" class="policy-pill classical">XC Recon BYOK: Not Set</span>
@@ -222,25 +222,25 @@
             <form id="recon-form" class="form-body">
               <div>
                 <label class="field-label">Discovery Engine</label>
-                <div class="recon-mode-grid single-engine" role="radiogroup" aria-label="Discovery Engine Mode">
-                  <label class="recon-mode-option active" id="recon-mode-heyhack-label">
-                    <input type="radio" name="recon_mode" id="recon-mode-heyhack" value="heyhack" checked>
+                <div class="recon-mode-grid" role="radiogroup" aria-label="Discovery Engine Mode">
+                  <label class="recon-mode-option active" id="recon-mode-native-label">
+                    <input type="radio" name="recon_mode" id="recon-mode-native" value="native" checked>
+                    <div class="recon-mode-content">
+                      <div class="recon-mode-title">
+                        <span>⚡ Built-in Fast Recon</span>
+                        <span class="policy-pill enforced">Zero Key · Ready</span>
+                      </div>
+                      <div class="recon-mode-desc">Fast 4-stage local discovery (CT Logs + Smart DNS + TLS Port Probe + SAN mining) with no API key required</div>
+                    </div>
+                  </label>
+                  <label class="recon-mode-option" id="recon-mode-heyhack-label">
+                    <input type="radio" name="recon_mode" id="recon-mode-heyhack" value="heyhack">
                     <div class="recon-mode-content">
                       <div class="recon-mode-title">
                         <span>🔑 XC Recon</span>
                         <span class="policy-pill client" id="recon-mode-heyhack-badge">BYOK Key Needed</span>
                       </div>
                       <div class="recon-mode-desc">External EASM deep subdomain enumeration via XC Recon API using your personal BYOK key</div>
-                    </div>
-                  </label>
-                  <label class="recon-mode-option is-disabled" id="recon-mode-native-label" aria-disabled="true" hidden>
-                    <input type="radio" name="recon_mode" id="recon-mode-native" value="native" disabled>
-                    <div class="recon-mode-content">
-                      <div class="recon-mode-title">
-                        <span>Built-in Fast Recon</span>
-                        <span class="policy-pill soon-pill">Soon</span>
-                      </div>
-                      <div class="recon-mode-desc">Zero-key CT Logs + Smart DNS + TLS SAN discovery — coming soon</div>
                     </div>
                   </label>
                 </div>
@@ -256,14 +256,14 @@
                   <input id="recon-ports" name="ports" type="text" value="443" placeholder="443, 8443" autocomplete="off">
                 </div>
               </div>
-              <p class="safe-note" style="margin-top:-6px;">Default <code>443</code> · Enter comma-separated ports (e.g. <code>443, 8443</code>) to discover services on custom TLS ports via XC Recon.</p>
+              <p class="safe-note" style="margin-top:-6px;">Default <code>443</code> · Enter comma-separated ports (e.g. <code>443, 8443</code>) to probe services on custom TLS ports.</p>
               <label class="recon-consent">
                 <input id="recon-authorized" type="checkbox" required>
                 <span>I am authorized to run Subdomain Discovery on this domain and its subdomains.</span>
               </label>
               <div class="discovery-btn-row">
-                <button id="recon-submit" class="btn btn-primary" type="submit">Start XC Recon Discovery</button>
-                <button id="recon-import" class="secondary" type="submit" disabled>Import Previous XC Recon Results</button>
+                <button id="recon-submit" class="btn btn-primary" type="submit">Start Fast Recon Discovery</button>
+                <button id="recon-import" class="secondary hidden" type="submit" disabled>Import Previous XC Recon Results</button>
               </div>
               <p class="safe-note">Discovery results list HTTPS endpoints. Select discovered endpoints below to generate PQC &amp; CBOM reports in Asset Inventory.</p>
             </form>
@@ -371,7 +371,7 @@
               <div class="fs-scenario-tabs" role="tablist" aria-label="Presentation Scenarios">
                 <button type="button" class="fs-scenario-tab active" role="tab" aria-selected="true" data-scenario="workflow">1. End-to-End Workflow</button>
                 <button type="button" class="fs-scenario-tab" role="tab" aria-selected="false" data-scenario="probing">2. 3-Level PQC Probing</button>
-                <button type="button" class="fs-scenario-tab" role="tab" aria-selected="false" data-scenario="discovery">3. XC Recon Discovery</button>
+                <button type="button" class="fs-scenario-tab" role="tab" aria-selected="false" data-scenario="discovery">3. Subdomain Discovery</button>
                 <button type="button" class="fs-scenario-tab" role="tab" aria-selected="false" data-scenario="nist">4. NIST Quantum Levels</button>
               </div>
             </div>

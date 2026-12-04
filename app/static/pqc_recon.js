@@ -43,7 +43,7 @@
 
   let busy = false;
   let loading = false;
-  let selectedMode = 'heyhack';
+  let selectedMode = 'native';
   let byokConfigured = false;
   let byokUpdatedAt = null;
   let heyhackAvailable = false;
@@ -107,14 +107,17 @@
   }
 
   function syncModeAndByokUi() {
-    selectedMode = 'heyhack';
-    if (modeHeyhackRadio) modeHeyhackRadio.checked = true;
     if (modeNativeRadio) {
-      modeNativeRadio.checked = false;
-      modeNativeRadio.disabled = true;
+      modeNativeRadio.disabled = false;
     }
-    if (modeNativeLabel) modeNativeLabel.classList.remove('active');
-    if (modeHeyhackLabel) modeHeyhackLabel.classList.add('active');
+    if (modeHeyhackRadio && modeHeyhackRadio.checked) {
+      selectedMode = 'heyhack';
+    } else {
+      selectedMode = 'native';
+      if (modeNativeRadio) modeNativeRadio.checked = true;
+    }
+    if (modeNativeLabel) modeNativeLabel.classList.toggle('active', selectedMode === 'native');
+    if (modeHeyhackLabel) modeHeyhackLabel.classList.toggle('active', selectedMode === 'heyhack');
 
     if (byokStatusPill) {
       if (byokConfigured) {
@@ -140,23 +143,24 @@
       byokRemoveBtn.classList.toggle('hidden', !byokConfigured);
     }
 
-    const canRunCurrentMode = heyhackAvailable;
+    const isHeyhack = selectedMode === 'heyhack';
+    const canRunCurrentMode = isHeyhack ? heyhackAvailable : true;
     if (domain) domain.disabled = !canRunCurrentMode || busy;
     if (portsInput) portsInput.disabled = !canRunCurrentMode || busy;
     if (button) {
       button.disabled = !canRunCurrentMode || busy;
-      button.textContent = 'Start XC Recon Discovery';
+      button.textContent = isHeyhack ? 'Start XC Recon Discovery' : 'Start Fast Recon Discovery';
     }
     if (importButton) {
-      importButton.classList.remove('hidden');
+      importButton.classList.toggle('hidden', !isHeyhack);
       importButton.disabled = !heyhackAvailable || busy;
     }
 
-    if (!heyhackAvailable) {
+    if (isHeyhack && !heyhackAvailable) {
       if (byokPanel && byokPanel.classList.contains('hidden')) {
         byokPanel.classList.remove('hidden');
       }
-      setMessage('Please configure your XC Recon API Key (BYOK) above to start discovery.', true);
+      setMessage('Please configure your XC Recon API Key (BYOK) above, or switch to Built-in Fast Recon (Zero Key).', true);
     } else if (message.textContent.includes('Please configure your XC Recon API Key')) {
       setMessage('');
     }
@@ -336,7 +340,9 @@
       const result = await request('/api/pqc/recon/jobs/' + encodeURIComponent(job.id) + qs, { method: 'DELETE' });
       setMessage(result.provider_deleted
         ? 'Discovery job deleted from CBOM Generator and XC Recon.'
-        : 'Discovery job deleted from CBOM Generator (kept in XC Recon).');
+        : (job.mode === 'heyhack'
+            ? 'Discovery job deleted from CBOM Generator (kept in XC Recon).'
+            : 'Discovery job deleted from CBOM Generator.'));
       expandedJobs.delete(job.id);
       selectedUrisByJob.delete(job.id);
       await refresh();
@@ -645,10 +651,10 @@
     event.preventDefault();
     if (busy) return;
     const isImportSubmit = event.submitter === importButton;
-    const modeToUse = 'heyhack';
-    if (!heyhackAvailable) {
+    const modeToUse = isImportSubmit ? 'heyhack' : selectedMode;
+    if (modeToUse === 'heyhack' && !heyhackAvailable) {
       if (byokPanel) byokPanel.classList.remove('hidden');
-      setMessage('Please configure your XC Recon API Key (BYOK) before running XC Recon.', true);
+      setMessage('Please configure your XC Recon API Key (BYOK) before running XC Recon, or switch to Built-in Fast Recon.', true);
       return;
     }
 
@@ -670,7 +676,9 @@
     updateWaitingIndicator();
     button.disabled = true;
     if (importButton) importButton.disabled = true;
-    setMessage('Sending XC Recon Discovery request...');
+    setMessage(modeToUse === 'heyhack'
+      ? 'Sending XC Recon Discovery request...'
+      : 'Starting Built-in Fast Recon (CT Logs + Smart DNS + TLS SAN)...');
     try {
       const data = await request(isImportSubmit ? '/api/pqc/recon/import' : '/api/pqc/recon/jobs', {
         method: 'POST',

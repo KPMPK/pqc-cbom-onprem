@@ -3,7 +3,7 @@
    4 Scenarios:
      1. workflow  — End-to-End PQC & CBOM Workflow (5-step walkthrough)
      2. probing   — 3-Level PQC Policy Probing (live target simulator)
-     3. discovery — XC Recon Discovery (Per-User BYOK EASM Pipeline)
+     3. discovery — Subdomain Discovery (Built-in Fast Recon vs XC Recon BYOK)
      4. nist      — NIST Quantum Security Levels (CycloneDX v1.6 nistQuantumSecurityLevel)
    ========================================================================== */
 (function () {
@@ -201,28 +201,46 @@
     {
       id: "auth",
       shortLabel: "1. Domain Scope",
-      kicker: "STEP 1 OF 3 · AUTHORIZED TARGET",
-      title: "XC Recon Inside Generate CBOM",
+      mode: "both",
+      kicker: "STEP 1 OF 4 · AUTHORIZED TARGET",
+      title: "Subdomain Discovery Inside Generate CBOM",
       accent: "blue",
       nodes: ["d3-input"],
-      flows: ["d3-f-in-hh"],
+      flows: ["d3-f-in-nat", "d3-f-in-hh"],
       paragraphs: [
-        "Switch to the <strong>XC Recon</strong> tab inside <code>Generate CBOM</code>, enter an authorized root domain (for example, <code>example.go.th</code>), and optionally set custom <strong>Target Port(s)</strong> (default <code>443</code>, or multiple ports such as <code>443, 8443</code>).",
-        "Confirm authorization to launch deep external subdomain discovery or import previously completed scans directly into your workspace."
+        "Switch to the <strong>Subdomain Discovery</strong> tab inside <code>Generate CBOM</code>, enter an authorized root domain (for example, <code>example.go.th</code>), and optionally set custom <strong>Target Port(s)</strong> (default <code>443</code>, or multiple ports such as <code>443, 8443</code>).",
+        "Choose between <strong>Built-in Fast Recon</strong> (zero API key required, finishes in ~15–25 seconds) or <strong>XC Recon (BYOK)</strong> for external deep EASM enumeration."
       ],
-      calloutLabel: "UNIFIED WORKFLOW",
-      callout: "Direct FQDN/IP scanning and XC Recon subdomain discovery with custom ports live together inside Generate CBOM."
+      calloutLabel: "DUAL-ENGINE FLEXIBILITY",
+      callout: "Start scanning subdomains immediately with Built-in Fast Recon, or connect your personal XC Recon API key for deep external EASM."
+    },
+    {
+      id: "native",
+      shortLabel: "2. Built-in Fast Recon",
+      mode: "native",
+      kicker: "STEP 2 OF 4 · ZERO-KEY LOCAL PIPELINE",
+      title: "Built-in Fast Recon (4-Stage Parallel Engine)",
+      accent: "green",
+      nodes: ["d3-input", "d3-s1", "d3-s2", "d3-s3", "d3-s4", "d3-nat-out"],
+      flows: ["d3-f-in-nat", "d3-f-n1", "d3-f-n2", "d3-f-n3", "d3-f-n4", "d3-f-nat-sel"],
+      paragraphs: [
+        "<strong>Built-in Fast Recon</strong> runs directly inside the platform with <strong>zero external API keys</strong> — ideal for instant cloud and self-hosted assessments.",
+        "It combines 4 parallel stages: <strong>CT Logs &amp; OSINT</strong>, <strong>Wildcard-aware Smart DNS</strong>, <strong>Concurrent TLS Port Probing</strong> (port 443 and custom ports), and <strong>TLS Certificate SAN Mining</strong> to uncover active HTTPS endpoints in ~15–25 seconds."
+      ],
+      calloutLabel: "ZERO CREDENTIALS NEEDED",
+      callout: "Works out of the box in both Cloud SSO and Self-Hosted Docker editions with full custom port support."
     },
     {
       id: "heyhack",
-      shortLabel: "2. XC Recon (BYOK)",
-      kicker: "STEP 2 OF 3 · PER-USER ENCRYPTED BYOK",
+      shortLabel: "3. XC Recon (BYOK)",
+      mode: "heyhack",
+      kicker: "STEP 3 OF 4 · PER-USER ENCRYPTED BYOK",
       title: "XC Recon Deep EASM with Per-User Vault",
       accent: "purple",
       nodes: ["d3-input", "d3-vault", "d3-hh-api"],
       flows: ["d3-f-in-hh", "d3-f-hh1", "d3-f-hh-sel"],
       paragraphs: [
-        "Analysts configure their personal <strong>XC Recon API Key</strong> in the BYOK panel. No shared default key is ever exposed to new accounts.",
+        "Analysts who need deeper external attack-surface discovery can configure their personal <strong>XC Recon API Key</strong> in the BYOK panel. No shared default key is ever exposed to other accounts.",
         "Each key is encrypted at rest with <strong>AES-128-CBC + HMAC-SHA256</strong> with a 30-day automatic expiry, unlocking external EASM deep enumeration, instant import of prior scans, and scoped cleanup (local-only or remote deletion)."
       ],
       calloutLabel: "STRICT KEY ISOLATION",
@@ -230,14 +248,15 @@
     },
     {
       id: "handoff",
-      shortLabel: "3. Batch CBOM Handoff",
-      kicker: "STEP 3 OF 3 · SCALE EXECUTION",
+      shortLabel: "4. Batch CBOM Handoff",
+      mode: "both",
+      kicker: "STEP 4 OF 4 · SCALE EXECUTION",
       title: "Select & Batch-Assess Discovered Endpoints",
       accent: "amber",
       nodes: ["d3-select", "d3-batch"],
-      flows: ["d3-f-hh-sel", "d3-f-sel-batch"],
+      flows: ["d3-f-nat-sel", "d3-f-hh-sel", "d3-f-sel-batch"],
       paragraphs: [
-        "Discovered subdomains and custom TLS ports from <strong>XC Recon</strong> appear directly in your discovery job table, ready for individual or bulk selection without losing your picks during live status updates.",
+        "Discovered subdomains and custom TLS ports from either <strong>Built-in Fast Recon</strong> or <strong>XC Recon</strong> appear directly in your discovery job table, ready for individual or bulk selection without losing your picks during live updates.",
         "With one click, send selected endpoints straight into the <strong>parallel PQC &amp; CBOM assessment queue</strong> (6 concurrent workers, supporting up to <strong>5,000 targets</strong> per batch) and track live progress inside <code>Asset Inventory</code>."
       ],
       calloutLabel: "BUILT FOR LARGE ESTATES",
@@ -329,7 +348,7 @@
     // Scenario 3 state
     discWalkthrough: false,
     discStep: 0,                // 0..3
-    discMode: "heyhack"         // "heyhack" (default active) | "native" (soon) | "both"
+    discMode: "native"          // "native" (default zero-key) | "heyhack" (BYOK) | "both"
   };
 
   function isIpLiteral(value) {
@@ -680,12 +699,12 @@
     const directBadgeRects = directCard.querySelectorAll("rect");
     const directBadgeBg = directBadgeRects[directBadgeRects.length - 1];
 
-    // Node 1B: XC Recon Discovery with live interactive root-domain mockup input
+    // Node 1B: Subdomain Discovery (Built-in Fast Recon + XC Recon)
     const reconCard = drawNodeCard(layerNodes, {
       id: "wf-recon", x: 28, y: 238, w: 188, h: 152,
-      title: "XC Recon",
-      lines: ["Per-User BYOK Discovery"],
-      badge: "Custom Ports · BYOK",
+      title: "Subdomain Discovery",
+      lines: ["Fast Recon + XC Recon"],
+      badge: "Zero Key or BYOK",
       badgeColor: COLORS.teal,
       accentStroke: COLORS.teal,
       highlighted: activeStep && isNodeOn("wf-recon"),
@@ -1136,7 +1155,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     SVG Renderer 3: XC Recon Discovery (Per-User BYOK EASM Pipeline)
+     SVG Renderer 3: Subdomain Discovery (Built-in Fast Recon vs XC Recon BYOK)
      ------------------------------------------------------------------------ */
   function renderDiscoverySvg(svg) {
     svg.innerHTML = "";
@@ -1144,15 +1163,24 @@
     buildArrowDefs(svg);
 
     const activeStep = state.discWalkthrough ? DISCOVERY_STEPS[state.discStep] : null;
+    const mode = activeStep ? activeStep.mode : state.discMode;
     const isDark = document.documentElement.getAttribute("data-theme") !== "light";
 
     const isNodeOn = (id) => {
       if (activeStep) return activeStep.nodes.indexOf(id) !== -1;
+      if (mode === "both") return true;
+      if (id === "d3-input" || id === "d3-select" || id === "d3-batch") return true;
+      if (mode === "native") return id.indexOf("d3-s") === 0 || id === "d3-nat-out";
+      if (mode === "heyhack") return id === "d3-vault" || id === "d3-hh-api";
       return true;
     };
 
     const isFlowOn = (id) => {
       if (activeStep) return activeStep.flows.indexOf(id) !== -1;
+      if (mode === "both") return true;
+      if (id === "d3-f-sel-batch") return true;
+      if (mode === "native") return id === "d3-f-in-nat" || id.indexOf("d3-f-n") === 0 || id === "d3-f-nat-sel";
+      if (mode === "heyhack") return id === "d3-f-in-hh" || id === "d3-f-hh1" || id === "d3-f-hh-sel";
       return true;
     };
 
@@ -1167,22 +1195,28 @@
     svg.appendChild(layerLabels);
     svg.appendChild(layerPackets);
 
-    // 3 Balanced Zones (Centered Vertically)
+    // Zones
     drawZone(layerZones, {
-      x: 16, y: 112, w: 168, h: 246,
-      label: "1. Root Domain",
+      x: 16, y: 120, w: 168, h: 226,
+      label: "Root Domain",
       fill: isDark ? "rgba(0,113,227,0.09)" : "rgba(239,246,255,0.75)",
       stroke: "#0071E3"
     });
     drawZone(layerZones, {
-      x: 208, y: 112, w: 488, h: 246,
-      label: "2. XC Recon External EASM (Per-User BYOK)",
+      x: 208, y: 20, w: 488, h: 228,
+      label: "Built-in Fast Recon (Active · Zero API Key)",
+      fill: isDark ? "rgba(22,163,74,0.09)" : "rgba(240,253,244,0.82)",
+      stroke: "#16A34A"
+    });
+    drawZone(layerZones, {
+      x: 208, y: 268, w: 488, h: 182,
+      label: "XC Recon External EASM (Active · Per-User BYOK)",
       fill: isDark ? "rgba(124,58,237,0.09)" : "rgba(245,243,255,0.76)",
       stroke: "#7C3AED"
     });
     drawZone(layerZones, {
-      x: 720, y: 84, w: 184, h: 302,
-      label: "3. Batch CBOM Handoff",
+      x: 720, y: 92, w: 184, h: 286,
+      label: "Batch CBOM Handoff",
       fill: isDark ? "rgba(217,119,6,0.09)" : "rgba(255,247,237,0.78)",
       stroke: "#D97706"
     });
@@ -1195,12 +1229,12 @@
       badge: "Custom Port(s)",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
-      highlighted: activeStep && isNodeOn("d3-input"),
+      highlighted: isNodeOn("d3-input"),
       dimmed: !isNodeOn("d3-input"),
       onClick: () => jumpDiscoveryStep(0)
     });
     d3InputCard.appendChild(svgEl("text", { x: 36, y: 266, class: "fs-node-sub" }, "Ports: 443, 8443, etc."));
-    d3InputCard.appendChild(svgEl("text", { x: 36, y: 280, class: "fs-node-sub" }, "Scoped authorization"));
+    d3InputCard.appendChild(svgEl("text", { x: 36, y: 280, class: "fs-node-sub" }, "Fast Recon or BYOK"));
     appendMockInput(d3InputCard, {
       x: 34, y: 214, w: 132, h: 28,
       value: state.mockRoot,
@@ -1218,75 +1252,167 @@
       }
     });
 
-    // Center: XC Recon BYOK Pipeline
+    // Built-in Fast Recon 4-Stage Pipeline
     drawNodeCard(layerNodes, {
-      id: "d3-vault", x: 226, y: 176, w: 204, h: 134,
+      id: "d3-s1", x: 224, y: 64, w: 144, h: 78,
+      title: "1. CT Logs & OSINT",
+      lines: ["crt.sh · CertSpotter", "HackerTarget · RapidDNS"],
+      badge: "4 Parallel Sources",
+      badgeColor: COLORS.green,
+      accentStroke: COLORS.green,
+      highlighted: isNodeOn("d3-s1"),
+      dimmed: !isNodeOn("d3-s1"),
+      onClick: () => jumpDiscoveryStep(1)
+    });
+
+    drawNodeCard(layerNodes, {
+      id: "d3-s2", x: 384, y: 64, w: 144, h: 78,
+      title: "2. Smart DNS Brute",
+      lines: ["Wildcard DNS check", "190+ corp/gov wordlist"],
+      badge: "Zero Noise",
+      badgeColor: COLORS.green,
+      accentStroke: COLORS.green,
+      highlighted: isNodeOn("d3-s2"),
+      dimmed: !isNodeOn("d3-s2"),
+      onClick: () => jumpDiscoveryStep(1)
+    });
+
+    drawNodeCard(layerNodes, {
+      id: "d3-s3", x: 224, y: 156, w: 144, h: 78,
+      title: "3. TLS Port Probe",
+      lines: ["Concurrent TCP/TLS", "443 & custom ports"],
+      badge: "Live HTTPS Only",
+      badgeColor: COLORS.teal,
+      accentStroke: COLORS.teal,
+      highlighted: isNodeOn("d3-s3"),
+      dimmed: !isNodeOn("d3-s3"),
+      onClick: () => jumpDiscoveryStep(1)
+    });
+
+    drawNodeCard(layerNodes, {
+      id: "d3-s4", x: 384, y: 156, w: 144, h: 78,
+      title: "4. TLS SAN Mining",
+      lines: ["Extracts extra FQDNs", "from cert SAN fields"],
+      badge: "Auto-Expansion",
+      badgeColor: COLORS.teal,
+      accentStroke: COLORS.teal,
+      highlighted: isNodeOn("d3-s4"),
+      dimmed: !isNodeOn("d3-s4"),
+      onClick: () => jumpDiscoveryStep(1)
+    });
+
+    drawNodeCard(layerNodes, {
+      id: "d3-nat-out", x: 544, y: 92, w: 138, h: 118,
+      title: "Local Results",
+      lines: ["Finishes in ~15–25s", "No API key needed", "Stored in local DB"],
+      badge: "Zero External Keys",
+      badgeColor: COLORS.green,
+      accentStroke: COLORS.green,
+      highlighted: isNodeOn("d3-nat-out"),
+      dimmed: !isNodeOn("d3-nat-out"),
+      onClick: () => jumpDiscoveryStep(1)
+    });
+
+    // XC Recon BYOK Pipeline
+    drawNodeCard(layerNodes, {
+      id: "d3-vault", x: 226, y: 314, w: 204, h: 116,
       title: "Per-User BYOK Vault",
-      lines: ["AES-128-CBC + HMAC-SHA256", "30-day automatic key expiry", "Isolated per user account", "Test or revoke key anytime"],
+      lines: ["AES-128-CBC + HMAC-SHA256", "30-day automatic key expiry", "Isolated per user account"],
       badge: "Encrypted Vault",
       badgeColor: COLORS.purple,
       accentStroke: COLORS.purple,
-      highlighted: activeStep && isNodeOn("d3-vault"),
+      highlighted: isNodeOn("d3-vault"),
       dimmed: !isNodeOn("d3-vault"),
-      onClick: () => jumpDiscoveryStep(1)
+      onClick: () => jumpDiscoveryStep(2)
     });
 
     drawNodeCard(layerNodes, {
-      id: "d3-hh-api", x: 462, y: 176, w: 218, h: 134,
+      id: "d3-hh-api", x: 462, y: 314, w: 218, h: 116,
       title: "XC Recon Cloud API",
-      lines: ["Deep EASM subdomain scan", "Import previous scan history", "Custom TLS port support", "Choose local or remote delete"],
+      lines: ["Deep EASM subdomain scan", "Import previous scan history", "Choose local or remote delete"],
       badge: "External EASM",
       badgeColor: COLORS.purple,
       accentStroke: COLORS.purple,
-      highlighted: activeStep && isNodeOn("d3-hh-api"),
+      highlighted: isNodeOn("d3-hh-api"),
       dimmed: !isNodeOn("d3-hh-api"),
-      onClick: () => jumpDiscoveryStep(1)
+      onClick: () => jumpDiscoveryStep(2)
     });
 
-    // Right: Batch CBOM Handoff
+    // Right Handoff
     drawNodeCard(layerNodes, {
-      id: "d3-select", x: 734, y: 132, w: 156, h: 106,
+      id: "d3-select", x: 734, y: 136, w: 156, h: 102,
       title: "Select Endpoints",
       lines: ["Individual or Select All", "Per-port endpoint rows", "Live selection preserved"],
       badge: "Select All / Custom",
       badgeColor: COLORS.amber,
       accentStroke: COLORS.amber,
-      highlighted: activeStep && isNodeOn("d3-select"),
+      highlighted: isNodeOn("d3-select"),
       dimmed: !isNodeOn("d3-select"),
-      onClick: () => jumpDiscoveryStep(2)
+      onClick: () => jumpDiscoveryStep(3)
     });
 
     drawNodeCard(layerNodes, {
-      id: "d3-batch", x: 734, y: 262, w: 156, h: 106,
+      id: "d3-batch", x: 734, y: 260, w: 156, h: 102,
       title: "Batch CBOM Queue",
       lines: ["Up to 5,000 endpoints", "6 parallel TLS workers", "Streams to Inventory"],
       badge: "1-Click Assess",
       badgeColor: COLORS.blue,
       accentStroke: COLORS.blue,
-      highlighted: activeStep && isNodeOn("d3-batch"),
+      highlighted: isNodeOn("d3-batch"),
       dimmed: !isNodeOn("d3-batch"),
-      onClick: () => jumpDiscoveryStep(2)
+      onClick: () => jumpDiscoveryStep(3)
     });
 
-    // Animated Flow Paths
+    // Paths
     drawFlowPath(layerPaths, layerLabels, {
-      id: "d3-f-in-hh", d: "M 176 243 L 222 243",
-      color: COLORS.purple, arrowKey: "purple", active: isFlowOn("d3-f-in-hh"),
-      speed: 85, packets: 2
-    });
-    drawFlowPath(layerPaths, layerLabels, {
-      id: "d3-f-hh1", d: "M 430 243 L 458 243",
-      color: COLORS.purple, arrowKey: "purple", dashed: true, active: isFlowOn("d3-f-hh1"),
-      speed: 85, packets: 1,
-      label: "Encrypted Key", labelPos: [444, 224]
-    });
-    drawFlowPath(layerPaths, layerLabels, {
-      id: "d3-f-hh-sel", d: "M 680 243 C 708 243, 708 186, 730 186",
-      color: COLORS.purple, arrowKey: "purple", active: isFlowOn("d3-f-hh-sel"),
+      id: "d3-f-in-nat", d: "M 176 210 C 198 210, 196 102, 220 102",
+      color: COLORS.green, arrowKey: "green", active: isFlowOn("d3-f-in-nat"),
       speed: 95, packets: 2
     });
     drawFlowPath(layerPaths, layerLabels, {
-      id: "d3-f-sel-batch", d: "M 812 238 L 812 258",
+      id: "d3-f-n1", d: "M 368 102 L 380 102",
+      color: COLORS.green, arrowKey: "green", active: isFlowOn("d3-f-n1"),
+      speed: 75, packets: 1
+    });
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-n2", d: "M 296 142 L 296 152",
+      color: COLORS.teal, arrowKey: "teal", active: isFlowOn("d3-f-n2"),
+      speed: 75, packets: 1
+    });
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-n3", d: "M 368 195 L 380 195",
+      color: COLORS.teal, arrowKey: "teal", active: isFlowOn("d3-f-n3"),
+      speed: 75, packets: 1
+    });
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-n4", d: "M 528 150 L 540 150",
+      color: COLORS.green, arrowKey: "green", active: isFlowOn("d3-f-n4"),
+      speed: 75, packets: 1
+    });
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-nat-sel", d: "M 682 150 C 708 150, 708 182, 730 182",
+      color: COLORS.green, arrowKey: "green", active: isFlowOn("d3-f-nat-sel"),
+      speed: 95, packets: 2
+    });
+
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-in-hh", d: "M 176 274 C 198 274, 198 372, 222 372",
+      color: COLORS.purple, arrowKey: "purple", active: isFlowOn("d3-f-in-hh"),
+      speed: 95, packets: 2
+    });
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-hh1", d: "M 430 372 L 458 372",
+      color: COLORS.purple, arrowKey: "purple", dashed: true, active: isFlowOn("d3-f-hh1"),
+      speed: 85, packets: 1,
+      label: "Encrypted Key", labelPos: [444, 355]
+    });
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-hh-sel", d: "M 680 372 C 708 372, 708 206, 730 206",
+      color: COLORS.purple, arrowKey: "purple", active: isFlowOn("d3-f-hh-sel"),
+      speed: 105, packets: 2
+    });
+    drawFlowPath(layerPaths, layerLabels, {
+      id: "d3-f-sel-batch", d: "M 812 238 L 812 256",
       color: COLORS.amber, arrowKey: "amber", active: isFlowOn("d3-f-sel-batch"),
       speed: 75, packets: 1
     });
@@ -1607,7 +1733,7 @@
       const s = DISCOVERY_STEPS[state.discStep];
       return {
         headline: "You cannot migrate cryptography you have not discovered.",
-        subtitle: "Use XC Recon (Per-User BYOK) inside Generate CBOM to map subdomains and custom TLS ports across your root domain.",
+        subtitle: "Choose Built-in Fast Recon (Zero API Key) or XC Recon (BYOK) inside Generate CBOM to map subdomains and custom TLS ports.",
         kicker: s.kicker,
         title: s.title,
         accent: s.accent,
@@ -1619,16 +1745,32 @@
         inWalkthrough: true
       };
     }
+    const modeHeadline = state.discMode === "native"
+      ? "Built-in Fast Recon (Zero Key · Active)"
+      : state.discMode === "heyhack"
+        ? "XC Recon (Per-User Encrypted BYOK)"
+        : "Dual-Engine Subdomain Discovery";
+    const modeParagraphs = state.discMode === "native"
+      ? [
+          "<strong>Built-in Fast Recon</strong> runs immediately with <strong>zero external API keys</strong> — combining 4 parallel CT Log &amp; OSINT feeds, wildcard-safe Smart DNS, custom TLS port probing, and TLS SAN mining in ~15–25 seconds.",
+          "Ideal for instant discovery in both Cloud SSO and Self-Hosted Docker deployments."
+        ]
+      : state.discMode === "heyhack"
+        ? [
+            "<strong>XC Recon (BYOK)</strong> connects to external EASM deep discovery using each analyst's own API key — never a shared server secret.",
+            "Keys are encrypted at rest with <strong>AES-128-CBC + HMAC-SHA256</strong> with a 30-day automatic expiry, supporting custom ports, prior scan imports, and scoped delete."
+          ]
+        : [
+            "<strong>Subdomain Discovery</strong> lives directly inside <code>Generate CBOM</code> with both <strong>Built-in Fast Recon (Zero Key)</strong> and <strong>XC Recon (BYOK)</strong>.",
+            "Selected endpoints stay preserved during live status updates and flow straight into the 5,000-target parallel CBOM assessment queue."
+          ];
     return {
       headline: "You cannot migrate cryptography you have not discovered.",
-      subtitle: "Use XC Recon (Per-User BYOK) inside Generate CBOM to map subdomains and custom TLS ports across your root domain.",
+      subtitle: "Choose Built-in Fast Recon (Zero API Key) or XC Recon (BYOK) inside Generate CBOM to map subdomains and custom TLS ports.",
       kicker: "SURFACE DISCOVERY",
-      title: "XC Recon (Per-User Encrypted BYOK)",
-      accent: "purple",
-      paragraphs: [
-        "<strong>XC Recon (BYOK)</strong> connects to external EASM deep discovery using each analyst's own API key — never a shared server secret.",
-        "Keys are encrypted at rest with <strong>AES-128-CBC + HMAC-SHA256</strong> with a 30-day automatic expiry, supporting custom TLS ports, prior scan imports, and 1-click batch handoff up to <strong>5,000 endpoints</strong>."
-      ],
+      title: modeHeadline,
+      accent: state.discMode === "heyhack" ? "purple" : "green",
+      paragraphs: modeParagraphs,
       calloutLabel: "SEAMLESS HANDOFF",
       callout: "Every discovered HTTPS endpoint can be batch-assessed for ML-KEM readiness in a single click.",
       totalSteps: DISCOVERY_STEPS.length,
@@ -1690,8 +1832,8 @@
       addDotItem(COLORS.purple, "CycloneDX v1.6 (ECMA-424)");
       addDotItem(COLORS.slate, "NIST FIPS 203 & SP 800-57");
     } else {
-      addSection("Discovery Pipeline");
-      addDotItem(COLORS.blue, "Authorized Root & Ports");
+      addSection("Discovery Engines");
+      addDotItem(COLORS.green, "Built-in Fast Recon (Zero Key)");
       addDotItem(COLORS.purple, "XC Recon (Per-User BYOK)");
       addDotItem(COLORS.amber, "Batch Queue Handoff");
       addSection("Credentials");
@@ -1751,26 +1893,24 @@
     }
 
     // discovery
-    container.appendChild(el("span", { className: "fs-interactive-label" }, "Inspect Stage:"));
-    const allDiscBtn = el("button", {
-      type: "button",
-      className: "fs-sim-btn" + (!state.discWalkthrough ? " active" : ""),
-      dataset: { tone: "blue" }
-    }, "All Flows");
-    allDiscBtn.addEventListener("click", () => {
-      state.discWalkthrough = false;
-      renderAll();
-    });
-    container.appendChild(allDiscBtn);
-
-    DISCOVERY_STEPS.forEach((step, idx) => {
-      const active = state.discWalkthrough && state.discStep === idx;
+    container.appendChild(el("span", { className: "fs-interactive-label" }, "Discovery Engine:"));
+    const modes = [
+      { key: "native",  label: "⚡ Built-in Fast Recon (Zero Key)", tone: "green" },
+      { key: "heyhack", label: "🔑 XC Recon (BYOK)",                tone: "blue" },
+      { key: "both",    label: "Compare Both Pipelines",            tone: "amber" }
+    ];
+    modes.forEach((m) => {
+      const active = !state.discWalkthrough && state.discMode === m.key;
       const btn = el("button", {
         type: "button",
         className: "fs-sim-btn" + (active ? " active" : ""),
-        dataset: { tone: step.accent === "purple" ? "blue" : step.accent }
-      }, step.shortLabel);
-      btn.addEventListener("click", () => jumpDiscoveryStep(idx));
+        dataset: { tone: m.tone }
+      }, m.label);
+      btn.addEventListener("click", () => {
+        state.discWalkthrough = false;
+        state.discMode = m.key;
+        renderAll();
+      });
       container.appendChild(btn);
     });
   }
@@ -1860,7 +2000,7 @@
     } else if (state.scenario === "discovery") {
       state.discWalkthrough = false;
       state.discStep = 0;
-      state.discMode = "heyhack";
+      state.discMode = "native";
     }
     renderAll();
   }

@@ -11,7 +11,7 @@ Self-hosted **Post-Quantum Cryptography (PQC) Readiness & Cryptographic Bill of 
   - **Client-driven PQC** (Orange)
   - **Classical Only** (Red)
 - **Parallel TLS 1.0 / 1.1 / 1.2 / 1.3 Detection:** Identifies all accepted TLS versions and flags deprecated TLS 1.0 / 1.1 (RFC 8996).
-- **XC Recon Integration (Optional BYOK):** Discover subdomains across custom ports using your personal XC Recon API key (encrypted at rest inside `/data`).
+- **Subdomain Discovery (`Built-in Fast Recon` & `XC Recon BYOK`):** Run zero-key 4-stage local subdomain discovery (CT Logs + Smart DNS + TLS Port Probe + SAN mining) across custom ports right out of the box, or optionally configure your personal XC Recon API key (encrypted at rest inside `/data`) for external deep EASM enumeration.
 - **Audit-Ready Outputs (`Asset Inventory`):** Export schema-validated **Level-2 OWASP CycloneDX v1.6 CBOM JSON** (all 4 asset types, official OIDs, `classicalSecurityLevel`, and `nistQuantumSecurityLevel` — compatible with sbomify, OWASP Sunshine & CBOMkit) and **English A4 Assessment Reports (`Download Report`)**.
 - **Interactive Presentation Guide (`How It Works`):** Built-in Flowscape-style interactive architecture walkthrough, live 3-level PQC policy simulator, and NIST Quantum Security Levels (0–5) reference table.
 

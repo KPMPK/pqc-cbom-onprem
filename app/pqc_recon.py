@@ -382,14 +382,14 @@ def _extract_san_domains_from_der(der_bytes: bytes, root_domain: str) -> set[str
     return found
 
 
-def _probe_https_endpoint(hostname: str, ip: str, root_domain: str) -> tuple[bool, set[str]]:
-    """Stage 3 & 4: Check port 443 TLS liveness and extract SAN dNSNames."""
+def _probe_https_endpoint(hostname: str, ip: str, root_domain: str, port: int = 443) -> tuple[bool, set[str]]:
+    """Stage 3 & 4: Check target TLS port liveness and extract SAN dNSNames."""
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
     san_hosts: set[str] = set()
     try:
-        with socket.create_connection((ip, 443), timeout=3.5) as sock:
+        with socket.create_connection((ip, int(port)), timeout=3.5) as sock:
             try:
                 with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
                     der = ssock.getpeercert(binary_form=True)
@@ -397,15 +397,16 @@ def _probe_https_endpoint(hostname: str, ip: str, root_domain: str) -> tuple[boo
                         san_hosts = _extract_san_domains_from_der(der, root_domain)
                     return True, san_hosts
             except ssl.SSLError:
-                # Server accepted TCP 443 and responded at TLS layer (e.g., PQC-only or strict cipher/SNI)
+                # Server accepted TCP port and responded at TLS layer (e.g., PQC-only or strict cipher/SNI)
                 return True, san_hosts
     except OSError:
         return False, san_hosts
 
 
-def run_native_recon(domain: str) -> tuple[list[dict], list[str], str]:
-    """Execute 4-stage Built-in Native Recon (CT Logs + Smart DNS + Port 443 + TLS SAN)."""
+def run_native_recon(domain: str, target_ports: list[int] | None = None) -> tuple[list[dict], list[str], str]:
+    """Execute 4-stage Built-in Fast Recon (CT Logs + Smart DNS + TLS Port Probe + TLS SAN)."""
     domain = normalize_domain(domain)
+    ports = [int(p) for p in (target_ports or [443]) if 1 <= int(p) <= 65535] or [443]
 
     # Stage 1: Passive CT Logs & Aggregators
     passive_hosts = _discover_passive_subdomains(domain)
@@ -445,23 +446,23 @@ def run_native_recon(domain: str) -> tuple[list[dict], list[str], str]:
             except Exception:
                 pass
 
-    # Stage 3 & 4: Port 443 TLS Liveness + SAN Expansion
-    live_services: dict[str, dict] = {}
+    # Stage 3 & 4: Target TLS Port(s) Liveness + SAN Expansion
+    live_services: dict[tuple[str, int], dict] = {}
     discovered_san_hosts: set[str] = set()
 
-    def probe_task(host: str, ip: str) -> tuple[str, str, bool, set[str]]:
-        ok, sans = _probe_https_endpoint(host, ip, domain)
-        return host, ip, ok, sans
+    def probe_task(host: str, ip: str, port: int) -> tuple[str, str, int, bool, set[str]]:
+        ok, sans = _probe_https_endpoint(host, ip, domain, port=port)
+        return host, ip, port, ok, sans
 
     with ThreadPoolExecutor(max_workers=24) as pool:
-        futures = [pool.submit(probe_task, h, ip) for h, ip in resolved_map.items()]
+        futures = [pool.submit(probe_task, h, ip, p) for h, ip in resolved_map.items() for p in ports]
         for fut in as_completed(futures):
             try:
-                host, ip, ok, sans = fut.result()
+                host, ip, port, ok, sans = fut.result()
                 if ok:
-                    live_services[host] = {
+                    live_services[(host, port)] = {
                         'hostname': host,
-                        'port': 443,
+                        'port': port,
                         'ip': ip[:100],
                         'service': 'https',
                     }
@@ -486,14 +487,14 @@ def run_native_recon(domain: str) -> tuple[list[dict], list[str], str]:
                     pass
         if san_resolved:
             with ThreadPoolExecutor(max_workers=20) as pool:
-                futures = [pool.submit(probe_task, h, ip) for h, ip in san_resolved.items()]
+                futures = [pool.submit(probe_task, h, ip, p) for h, ip in san_resolved.items() for p in ports]
                 for fut in as_completed(futures):
                     try:
-                        host, ip, ok, _ = fut.result()
+                        host, ip, port, ok, _ = fut.result()
                         if ok:
-                            live_services[host] = {
+                            live_services[(host, port)] = {
                                 'hostname': host,
-                                'port': 443,
+                                'port': port,
                                 'ip': ip[:100],
                                 'service': 'https',
                             }
@@ -501,10 +502,11 @@ def run_native_recon(domain: str) -> tuple[list[dict], list[str], str]:
                         pass
 
     services = sorted(live_services.values(), key=lambda r: (r['hostname'], r['port']))[:10000]
-    hostnames = sorted(live_services.keys())
+    hostnames = sorted({r['hostname'] for r in services})
+    port_list_str = ', '.join(str(p) for p in ports)
     note = (
-        f'Discovered via Built-in Native Recon (CT Logs + Smart DNS + TLS SAN): '
-        f'{len(services)} active HTTPS endpoint(s) on port 443.'
+        f'Discovered via Built-in Fast Recon (CT Logs + Smart DNS + TLS SAN): '
+        f'{len(services)} active HTTPS endpoint(s) across port(s) {port_list_str}.'
     )
     return services, hostnames, note
 
@@ -912,10 +914,12 @@ def process(row):
             update(row['id'], status='error', error='Your account is not authorized to run Discovery jobs.')
             return
 
+        target_ports = _job_ports(row)
         job_mode = row.get('mode') or ('heyhack' if row.get('asset_id') else 'native')
         if job_mode == 'native' and not row.get('import_existing'):
-            update(row['id'], status='running', error='', error_code='', note='Running Built-in Native Recon (CT Logs + Smart DNS + Port 443 + TLS SAN)...')
-            services, hostnames, summary_note = run_native_recon(row['domain'])
+            port_label = ', '.join(str(p) for p in target_ports)
+            update(row['id'], status='running', error='', error_code='', note=f'Running Built-in Fast Recon (CT Logs + Smart DNS + Port {port_label} + TLS SAN)...')
+            services, hostnames, summary_note = run_native_recon(row['domain'], target_ports=target_ports)
             update(
                 row['id'],
                 status='completed',
@@ -932,12 +936,11 @@ def process(row):
             update(
                 row['id'],
                 status='error',
-                error='F5 Recon API Key (BYOK) is not configured or has expired. Please configure your key or Rescan with Built-in Native Recon.',
+                error='XC Recon API Key (BYOK) is not configured or has expired. Please configure your key or Rescan with Built-in Fast Recon.',
                 error_code='missing_byok_key',
             )
             return
 
-        target_ports = _job_ports(row)
         if row['status'] == 'queued':
             is_rescan_lookup = (row.get('error_code') == 'rescan_lookup')
             update(row['id'], status='starting')
