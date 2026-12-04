@@ -43,7 +43,8 @@
 
   let busy = false;
   let loading = false;
-  let selectedMode = 'native';
+  let nativeAvailable = !document.body.classList.contains('standalone-mode');
+  let selectedMode = nativeAvailable ? 'native' : 'heyhack';
   let byokConfigured = false;
   let byokUpdatedAt = null;
   let heyhackAvailable = false;
@@ -107,14 +108,41 @@
   }
 
   function syncModeAndByokUi() {
-    if (modeNativeRadio) {
-      modeNativeRadio.disabled = false;
-    }
-    if (modeHeyhackRadio && modeHeyhackRadio.checked) {
+    const modeGrid = modeHeyhackLabel ? modeHeyhackLabel.closest('.recon-mode-grid') : null;
+    const tabReconSpan = document.querySelector('#scan-tab-recon span');
+    const cardEyebrow = document.querySelector('#recon-discovery-card .eyebrow');
+    const cardTitle = document.querySelector('#recon-discovery-card h2');
+    const cardDesc = document.querySelector('#recon-discovery-card .card-header .safe-note');
+
+    if (!nativeAvailable) {
       selectedMode = 'heyhack';
+      if (modeHeyhackRadio) modeHeyhackRadio.checked = true;
+      if (modeNativeRadio) {
+        modeNativeRadio.checked = false;
+        modeNativeRadio.disabled = true;
+      }
+      if (modeNativeLabel) modeNativeLabel.hidden = true;
+      if (modeGrid) modeGrid.classList.add('single-engine');
+      if (tabReconSpan) tabReconSpan.textContent = 'XC Recon';
+      if (cardEyebrow) cardEyebrow.textContent = 'SUBDOMAIN DISCOVERY · XC RECON (BYOK)';
+      if (cardTitle) cardTitle.textContent = 'XC Recon Discovery';
+      if (cardDesc) cardDesc.textContent = 'Discover subdomains and HTTPS endpoints using your personal XC Recon API key (BYOK), then queue selected endpoints directly for PQC & CBOM assessment.';
     } else {
-      selectedMode = 'native';
-      if (modeNativeRadio) modeNativeRadio.checked = true;
+      if (modeNativeLabel) modeNativeLabel.hidden = false;
+      if (modeGrid) modeGrid.classList.remove('single-engine');
+      if (tabReconSpan) tabReconSpan.textContent = 'Subdomain Discovery';
+      if (cardEyebrow) cardEyebrow.textContent = 'SUBDOMAIN DISCOVERY · BUILT-IN FAST RECON & XC RECON (BYOK)';
+      if (cardTitle) cardTitle.textContent = 'Subdomain Discovery';
+      if (cardDesc) cardDesc.innerHTML = 'Discover live subdomains and HTTPS endpoints using <strong>Built-in Fast Recon</strong> (zero API key required) or <strong>XC Recon (BYOK)</strong>, then queue selected endpoints directly for PQC &amp; CBOM assessment.';
+      if (modeNativeRadio) {
+        modeNativeRadio.disabled = false;
+      }
+      if (modeHeyhackRadio && modeHeyhackRadio.checked) {
+        selectedMode = 'heyhack';
+      } else {
+        selectedMode = 'native';
+        if (modeNativeRadio) modeNativeRadio.checked = true;
+      }
     }
     if (modeNativeLabel) modeNativeLabel.classList.toggle('active', selectedMode === 'native');
     if (modeHeyhackLabel) modeHeyhackLabel.classList.toggle('active', selectedMode === 'heyhack');
@@ -160,7 +188,12 @@
       if (byokPanel && byokPanel.classList.contains('hidden')) {
         byokPanel.classList.remove('hidden');
       }
-      setMessage('Please configure your XC Recon API Key (BYOK) above, or switch to Built-in Fast Recon (Zero Key).', true);
+      setMessage(
+        nativeAvailable
+          ? 'Please configure your XC Recon API Key (BYOK) above, or switch to Built-in Fast Recon (Zero Key).'
+          : 'Please configure your XC Recon API Key (BYOK) above to start discovery.',
+        true
+      );
     } else if (message.textContent.includes('Please configure your XC Recon API Key')) {
       setMessage('');
     }
@@ -620,6 +653,9 @@
     if (!isBackgroundPoll) updateWaitingIndicator();
     try {
       const data = await request('/api/pqc/recon/jobs');
+      if (typeof data.native_available === 'boolean') {
+        nativeAvailable = data.native_available;
+      }
       byokConfigured = Boolean(data.byok_configured);
       byokUpdatedAt = data.byok_updated_at || null;
       heyhackAvailable = Boolean(data.byok_configured);
@@ -714,6 +750,11 @@
   });
 
   document.getElementById('recon-refresh').addEventListener('click', () => refresh());
+  document.addEventListener('wss:modechange', (ev) => {
+    const isStandalone = Boolean(ev && ev.detail && ev.detail.standalone);
+    nativeAvailable = !isStandalone;
+    syncModeAndByokUi();
+  });
   document.addEventListener('wss:languagechange', () => {
     if (window._lastReconJobs) render(window._lastReconJobs);
   });

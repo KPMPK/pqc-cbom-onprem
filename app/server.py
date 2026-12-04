@@ -340,6 +340,8 @@ class Handler(BaseHTTPRequestHandler):
                     mode = body.get("mode")
                 except Exception:
                     mode = None
+            if STANDALONE_MODE:
+                mode = "heyhack"
             self.send_json(HTTPStatus.ACCEPTED, {"job": pqc_recon.rescan(user["id"], value, mode=mode)})
         except pqc_recon.ReconError as exc:
             self.send_json(exc.status, {"error": str(exc), "code": exc.code})
@@ -371,12 +373,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             data = self.read_json()
+            req_mode = "heyhack" if STANDALONE_MODE else data.get("mode", "heyhack")
             job, reused = pqc_recon.submit(
                 user["id"],
                 data.get("domain"),
                 data.get("authorized"),
                 import_existing=urlsplit(self.path).path == "/api/pqc/recon/import",
-                mode=data.get("mode", "heyhack"),
+                mode=req_mode,
                 ports=data.get("ports"),
             )
             self.send_json(HTTPStatus.OK if reused else HTTPStatus.ACCEPTED, {"job": job, "reused": reused})
@@ -713,7 +716,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.OK, {
                     "jobs": pqc_recon.jobs(user["id"]),
                     "configured": True,
-                    "native_available": True,
+                    "native_available": not STANDALONE_MODE,
                     "byok_configured": byok_info["configured"],
                     "byok_updated_at": byok_info["updated_at"],
                     "heyhack_available": bool(byok_info["configured"]),

@@ -2184,11 +2184,13 @@ tr.json-view-row pre {
   gap: 12px;
 }
 
-.recon-mode-grid.single-engine {
+.recon-mode-grid.single-engine,
+body.standalone-mode .recon-mode-grid {
   grid-template-columns: 1fr;
 }
 
-.recon-mode-option[hidden] {
+.recon-mode-option[hidden],
+body.standalone-mode #recon-mode-native-label {
   display: none !important;
 }
 

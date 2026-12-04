@@ -36,6 +36,7 @@ async function loadIdentity() {
     if (!response.ok) throw new Error(data.error || "Authentication failed");
     const isStandalone = Boolean(data.standalone);
     document.body.classList.toggle("standalone-mode", isStandalone);
+    document.dispatchEvent(new CustomEvent("wss:modechange", { detail: { standalone: isStandalone } }));
     const signOutBtn = document.querySelector(".topbar-signout");
     if (signOutBtn) signOutBtn.hidden = isStandalone;
     if ($("user-state")) {
